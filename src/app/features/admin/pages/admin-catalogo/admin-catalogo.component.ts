@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
@@ -9,6 +10,10 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { PresaService, Presa } from '../../../../core/services/presa.service';
 import { PlatoMenuService, PlatoMenu } from '../../../../core/services/plato-menu.service';
 import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/services/menu-dia.service';
+import { MenuService, ConfiguracionRequest } from '../../../../core/services/menu.service';
+import { PlatoCartaService, PlatoCarta, PlatoCartaRequest } from '../../../../core/services/plato-carta.service';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { obtenerMensajeError } from '../../../../core/utils/error.util';
 
 @Component({
   selector: 'app-admin-catalogo',
@@ -19,7 +24,8 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
     DialogModule,
     ButtonModule,
     ToastModule,
-    ConfirmDialogModule
+    ConfirmDialogModule,
+    AppIconComponent
   ],
   providers: [MessageService, ConfirmationService],
   template: `
@@ -28,25 +34,32 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
 
     <div class="container">
       <header class="header">
-        <div>
-          <h1 class="title">📦 Panel de Administración</h1>
-          <p class="subtitle">Gestiona el catálogo y el menú del día</p>
+        <div class="header-title">
+          <span class="header-icon"><app-icon name="box" [size]="24"></app-icon></span>
+          <div>
+            <h1 class="title">Panel de Administración</h1>
+            <p class="subtitle">Gestiona el catálogo y el menú del día</p>
+          </div>
         </div>
       </header>
 
       <!-- PESTAÑAS PRINCIPALES -->
       <div class="tabs">
-        <button class="tab" [class.active]="tabActiva === 'presas'" (click)="cambiarTab('presas')">🍗 Presas</button>
-        <button class="tab" [class.active]="tabActiva === 'menu'" (click)="cambiarTab('menu')">🍛 Platos del Menú</button>
-        <button class="tab" [class.active]="tabActiva === 'carta'" (click)="cambiarTab('carta')">🍽️ Platos a la Carta</button>
-        <button class="tab" [class.active]="tabActiva === 'configurar'" (click)="cambiarTab('configurar')">📅 Configurar Menú del Día</button>
-      </div>
-
-      <!-- Mensaje de bienvenida -->
-      <div class="welcome-message" *ngIf="!tabActiva">
-        <div class="welcome-icon">👈</div>
-        <h3>Selecciona una categoría</h3>
-        <p>Haz clic en una de las pestañas superiores para comenzar.</p>
+        <button class="tab" [class.active]="tabActiva === 'presas'" (click)="cambiarTab('presas')">
+          <app-icon name="drumstick" [size]="16"></app-icon><span>Presas</span>
+        </button>
+        <button class="tab" [class.active]="tabActiva === 'menu'" (click)="cambiarTab('menu')">
+          <app-icon name="bowl" [size]="16"></app-icon><span>Platos del Menú</span>
+        </button>
+        <button class="tab" [class.active]="tabActiva === 'carta'" (click)="cambiarTab('carta')">
+          <app-icon name="plate" [size]="16"></app-icon><span>Platos a la Carta</span>
+        </button>
+        <button class="tab" [class.active]="tabActiva === 'configurar'" (click)="cambiarTab('configurar')">
+          <app-icon name="calendar" [size]="16"></app-icon><span>Configurar Menú del Día</span>
+        </button>
+        <button class="tab" [class.active]="tabActiva === 'precios'" (click)="cambiarTab('precios')">
+          <app-icon name="money" [size]="16"></app-icon><span>Precios</span>
+        </button>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════════ -->
@@ -55,7 +68,9 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
       <div class="tab-content" *ngIf="tabActiva === 'presas'">
         <div class="actions-bar">
           <h2 class="section-title">Gestión de Presas</h2>
-          <button class="btn-primary" (click)="abrirModalPresa()">➕ Nueva Presa</button>
+          <button class="btn-primary" (click)="abrirModalPresa()">
+            <app-icon name="plus" [size]="16"></app-icon><span>Nueva Presa</span>
+          </button>
         </div>
         <div class="table-container">
           <table class="simple-table">
@@ -73,9 +88,12 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
                   </span>
                 </td>
                 <td class="actions-cell">
-                  <button class="btn-action btn-edit" (click)="abrirModalPresa(presa)">✏️ Editar</button>
+                  <button class="btn-action btn-edit" (click)="abrirModalPresa(presa)">
+                    <app-icon name="pencil" [size]="14"></app-icon><span>Editar</span>
+                  </button>
                   <button class="btn-action" [class.btn-deactivate]="presa.activo" [class.btn-activate]="!presa.activo" (click)="confirmarDeshabilitarPresa(presa)">
-                    {{ presa.activo ? '🚫 Deshabilitar' : '✅ Activar' }}
+                    <app-icon [name]="presa.activo ? 'ban' : 'check'" [size]="14"></app-icon>
+                    <span>{{ presa.activo ? 'Deshabilitar' : 'Activar' }}</span>
                   </button>
                 </td>
               </tr>
@@ -94,13 +112,13 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
         <!-- SUB-PESTAÑAS: Entradas | Segundos | Bebidas -->
         <div class="sub-tabs">
           <button class="sub-tab" [class.active]="subTabMenu === 'ENTRADA'" (click)="cambiarSubTabMenu('ENTRADA')">
-            🥗 Entradas <span class="count-badge">{{platosPorTipo('ENTRADA').length}}</span>
+            <app-icon name="salad" [size]="15"></app-icon> Entradas <span class="count-badge">{{platosPorTipo('ENTRADA').length}}</span>
           </button>
           <button class="sub-tab" [class.active]="subTabMenu === 'SEGUNDO'" (click)="cambiarSubTabMenu('SEGUNDO')">
-            🍛 Segundos <span class="count-badge">{{platosPorTipo('SEGUNDO').length}}</span>
+            <app-icon name="bowl" [size]="15"></app-icon> Segundos <span class="count-badge">{{platosPorTipo('SEGUNDO').length}}</span>
           </button>
           <button class="sub-tab" [class.active]="subTabMenu === 'BEBIDA'" (click)="cambiarSubTabMenu('BEBIDA')">
-            🥤 Bebidas <span class="count-badge">{{platosPorTipo('BEBIDA').length}}</span>
+            <app-icon name="cup" [size]="15"></app-icon> Bebidas <span class="count-badge">{{platosPorTipo('BEBIDA').length}}</span>
           </button>
         </div>
 
@@ -108,7 +126,9 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
           <h2 class="section-title">
             {{ subTabMenu === 'ENTRADA' ? 'Gestión de Entradas' : subTabMenu === 'SEGUNDO' ? 'Gestión de Segundos' : 'Gestión de Bebidas' }}
           </h2>
-          <button class="btn-primary" (click)="abrirModalPlato()">➕ Nuevo {{ getNombreTipo(subTabMenu) }}</button>
+          <button class="btn-primary" (click)="abrirModalPlato()">
+            <app-icon name="plus" [size]="16"></app-icon><span>Nuevo {{ getNombreTipo(subTabMenu) }}</span>
+          </button>
         </div>
 
         <div class="table-container">
@@ -126,16 +146,24 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
               <tr *ngFor="let plato of platosPorTipo(subTabMenu)">
                 <td>{{plato.id}}</td>
                 <td><strong>{{plato.nombre}}</strong></td>
-                <td *ngIf="subTabMenu === 'SEGUNDO'">{{plato.permiteCambioPresa ? '✅ Sí' : '❌ No'}}</td>
+                <td *ngIf="subTabMenu === 'SEGUNDO'">
+                  <span class="inline-status">
+                    <app-icon [name]="plato.permiteCambioPresa ? 'check' : 'x'" [size]="14"></app-icon>
+                    {{plato.permiteCambioPresa ? 'Sí' : 'No'}}
+                  </span>
+                </td>
                 <td>
                   <span class="badge" [class.badge-success]="plato.activo" [class.badge-danger]="!plato.activo">
                     {{plato.activo ? 'Activo' : 'Inactivo'}}
                   </span>
                 </td>
                 <td class="actions-cell">
-                  <button class="btn-action btn-edit" (click)="abrirModalPlato(plato)">✏️ Editar</button>
+                  <button class="btn-action btn-edit" (click)="abrirModalPlato(plato)">
+                    <app-icon name="pencil" [size]="14"></app-icon><span>Editar</span>
+                  </button>
                   <button class="btn-action" [class.btn-deactivate]="plato.activo" [class.btn-activate]="!plato.activo" (click)="confirmarDeshabilitarPlato(plato)">
-                    {{ plato.activo ? '🚫 Deshabilitar' : '✅ Activar' }}
+                    <app-icon [name]="plato.activo ? 'ban' : 'check'" [size]="14"></app-icon>
+                    <span>{{ plato.activo ? 'Deshabilitar' : 'Activar' }}</span>
                   </button>
                 </td>
               </tr>
@@ -148,12 +176,84 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
         </div>
       </div>
 
-      <!-- TAB: PLATOS A LA CARTA (Placeholder) -->
+      <!-- TAB: PLATOS A LA CARTA -->
       <div class="tab-content" *ngIf="tabActiva === 'carta'">
-        <div class="empty-tab">
-          <div class="empty-icon">🍽️</div>
-          <h3>Platos a la Carta</h3>
-          <p>Próximamente: CRUD de platos con categoría, precio y stock.</p>
+        <div class="carta-toolbar">
+          <div class="carta-heading">
+            <h2 class="section-title">Platos a la Carta</h2>
+            <p class="carta-subtitle">Administra los platos disponibles fuera del menú del día.</p>
+          </div>
+          <button type="button" class="btn-primary" (click)="abrirModalPlatoCarta()">
+            <app-icon name="plus" [size]="16"></app-icon>
+            <span>Nuevo plato</span>
+          </button>
+        </div>
+
+        <div class="carta-filters">
+          <div class="carta-search">
+            <app-icon class="carta-icon" name="search" [size]="16"></app-icon>
+            <input
+              type="search"
+              name="busquedaCarta"
+              [(ngModel)]="busquedaCarta"
+              autocomplete="off"
+              placeholder="Buscar por nombre..." />
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="simple-table carta-table">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Precio</th>
+                <th>Stock</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="cargandoPlatosCarta">
+                <td colspan="5" class="empty-row">
+                  <span class="carta-spinner"></span>Cargando platos a la carta...
+                </td>
+              </tr>
+
+              <ng-container *ngIf="!cargandoPlatosCarta">
+                <tr *ngFor="let plato of platosCartaFiltrados">
+                  <td><strong>{{ plato.nombre }}</strong></td>
+                  <td class="precio-cell">S/ {{ (plato.precio || 0).toFixed(2) }}</td>
+                  <td>
+                    <span
+                      class="stock-pill"
+                      [class.stock-empty]="plato.stock === 0"
+                      [class.stock-low]="plato.stock > 0 && plato.stock <= 5">
+                      {{ plato.stock === 0 ? 'Agotado' : plato.stock }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="badge" [class.badge-success]="plato.activo" [class.badge-danger]="!plato.activo">
+                      {{ plato.activo ? 'Activo' : 'Inactivo' }}
+                    </span>
+                  </td>
+                  <td class="actions-cell">
+                    <button type="button" class="btn-action btn-edit" (click)="abrirModalPlatoCarta(plato)">
+                      <app-icon name="pencil" [size]="14"></app-icon>
+                      <span>Editar</span>
+                    </button>
+                    <button type="button" class="btn-action btn-delete" (click)="eliminarPlatoCarta(plato)">
+                      <app-icon name="trash" [size]="14"></app-icon>
+                      <span>Eliminar</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr *ngIf="platosCartaFiltrados.length === 0">
+                  <td colspan="5" class="empty-row">No se encontraron platos a la carta</td>
+                </tr>
+              </ng-container>
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -163,17 +263,28 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
       <div class="tab-content" *ngIf="tabActiva === 'configurar'">
         <div class="configurar-header">
           <div>
-            <h2 class="section-title">📅 Configurar Menú del Día</h2>
+            <h2 class="section-title"><app-icon name="calendar" [size]="20"></app-icon> Configurar Menú del Día</h2>
             <p class="configurar-subtitle">Solo aparecen los platos y presas <strong>ACTIVOS</strong> del catálogo.</p>
           </div>
-          <button class="btn-primary btn-large" (click)="publicarMenuDia()" [disabled]="procesandoConfiguracion">
-            {{procesandoConfiguracion ? '⏳ Publicando...' : '🚀 Publicar Menú de Hoy'}}
+          <button class="btn-primary btn-large" (click)="publicarMenuDia()" [disabled]="procesandoConfiguracion || cargandoConfiguracion">
+            <app-icon [name]="procesandoConfiguracion ? 'clock' : 'rocket'" [size]="17"></app-icon>
+            <span>{{procesandoConfiguracion ? 'Publicando...' : 'Publicar Menú de Hoy'}}</span>
           </button>
         </div>
 
+        <!-- Indicador de carga -->
+        <div class="loading-config" *ngIf="cargandoConfiguracion">
+          <span class="loading-spinner"></span>
+          <div>
+            <strong>Cargando configuración del menú...</strong>
+            <p>Obteniendo platos, presas y la configuración de hoy.</p>
+          </div>
+        </div>
+
+        <ng-container *ngIf="!cargandoConfiguracion">
         <!-- Sección: Entradas Activas -->
         <div class="configurar-section">
-          <h3 class="subsection-title">🥗 Entradas Activas</h3>
+          <h3 class="subsection-title"><app-icon name="salad" [size]="17"></app-icon> Entradas Activas</h3>
           <div class="platos-config-grid" *ngIf="platosMenuActivosEntradas.length > 0; else sinEntradas">
             <div *ngFor="let plato of platosMenuActivosEntradas" class="plato-config-item">
               <label class="plato-config-checkbox">
@@ -187,19 +298,19 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
             </div>
           </div>
           <ng-template #sinEntradas>
-            <div class="empty-helper">No hay entradas activas. Actívalas en la pestaña "🍛 Platos del Menú".</div>
+            <div class="empty-helper">No hay entradas activas. Actívalas en la pestaña "Platos del Menú".</div>
           </ng-template>
         </div>
 
         <!-- Sección: Segundos Activos -->
         <div class="configurar-section">
-          <h3 class="subsection-title">🍛 Segundos Activos</h3>
+          <h3 class="subsection-title"><app-icon name="bowl" [size]="17"></app-icon> Segundos Activos</h3>
           <div class="platos-config-grid" *ngIf="platosMenuActivosSegundos.length > 0; else sinSegundos">
             <div *ngFor="let plato of platosMenuActivosSegundos" class="plato-config-item">
               <label class="plato-config-checkbox">
                 <input type="checkbox" [checked]="isPlatoSeleccionado(plato.id)" (change)="togglePlato(plato.id)">
                 <span class="plato-config-nombre">{{plato.nombre}}</span>
-                <span class="tag-presa" *ngIf="plato.permiteCambioPresa">🍗 Permite cambio</span>
+                <span class="tag-presa" *ngIf="plato.permiteCambioPresa"><app-icon name="drumstick" [size]="13"></app-icon> Permite cambio</span>
               </label>
               <div class="plato-config-stock" *ngIf="isPlatoSeleccionado(plato.id)">
                 <label>Stock:</label>
@@ -214,7 +325,7 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
 
         <!-- Sección: Bebidas Activas -->
         <div class="configurar-section">
-          <h3 class="subsection-title">🥤 Bebidas Activas</h3>
+          <h3 class="subsection-title"><app-icon name="cup" [size]="17"></app-icon> Bebidas Activas</h3>
           <div class="platos-config-grid" *ngIf="platosMenuActivosBebidas.length > 0; else sinBebidas">
             <div *ngFor="let plato of platosMenuActivosBebidas" class="plato-config-item">
               <label class="plato-config-checkbox">
@@ -234,7 +345,7 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
 
         <!-- Sección: Presas Activas -->
         <div class="configurar-section">
-          <h3 class="subsection-title">🍗 Presas Activas</h3>
+          <h3 class="subsection-title"><app-icon name="drumstick" [size]="17"></app-icon> Presas Activas</h3>
           <div class="presas-config-grid" *ngIf="presasActivas.length > 0; else sinPresas">
             <div *ngFor="let presa of presasActivas" class="presa-config-item">
               <label class="presa-config-checkbox">
@@ -255,7 +366,7 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
 
         <!-- Resumen -->
         <div class="resumen-config" *ngIf="platosSeleccionadosIds.length > 0 || presasDiaSeleccionadasIds.length > 0">
-          <h3 class="resumen-title">📊 Resumen de la Configuración</h3>
+          <h3 class="resumen-title"><app-icon name="chart" [size]="18"></app-icon> Resumen de la Configuración</h3>
           <div class="resumen-stats">
             <div class="stat-card">
               <span class="stat-number">{{platosSeleccionadosIds.length}}</span>
@@ -271,11 +382,61 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
             </div>
           </div>
         </div>
+        </ng-container>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════════════════ -->
+      <!-- TAB: PRECIOS / CONFIGURACIÓN -->
+      <!-- ═══════════════════════════════════════════════════════════ -->
+      <div class="tab-content" *ngIf="tabActiva === 'precios'">
+        <div class="precios-card">
+          <div class="precios-header">
+            <div>
+              <h2 class="section-title">Configuración de Precios</h2>
+              <p class="configurar-subtitle">Estos precios se aplican a los nuevos pedidos.</p>
+            </div>
+          </div>
+
+          <div class="loading-config" *ngIf="cargandoPrecios">
+            <span class="loading-spinner"></span>
+            <div>
+              <strong>Cargando precios...</strong>
+              <p>Obteniendo la configuración actual del restaurante.</p>
+            </div>
+          </div>
+
+          <form *ngIf="!cargandoPrecios" autocomplete="off" (ngSubmit)="guardarPrecios()">
+            <div class="precios-grid">
+              <div class="form-group">
+                <label class="form-label">Precio Menú Completo (S/) *</label>
+                <input type="number" name="precioMenu" [(ngModel)]="configuracionForm.precioMenu" class="form-input" min="0" step="0.01" placeholder="0.00" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Precio Menú sin Entrada (S/) *</label>
+                <input type="number" name="precioMenuSinEntrada" [(ngModel)]="configuracionForm.precioMenuSinEntrada" class="form-input" min="0" step="0.01" placeholder="0.00" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Costo de Taper / Descartable (S/) *</label>
+                <input type="number" name="costoDescartable" [(ngModel)]="configuracionForm.costoDescartable" class="form-input" min="0" step="0.01" placeholder="0.00" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Costo de Delivery (S/) *</label>
+                <input type="number" name="costoDelivery" [(ngModel)]="configuracionForm.costoDelivery" class="form-input" min="0" step="0.01" placeholder="0.00" />
+              </div>
+            </div>
+
+            <div class="dialog-footer">
+              <button type="submit" class="btn-primary" [disabled]="guardandoPrecios">
+                {{ guardandoPrecios ? 'Guardando...' : 'Guardar precios' }}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
 
     <!-- MODAL: Presa -->
-    <p-dialog [(visible)]="modalPresaVisible" [header]="presaSeleccionada ? '✏️ Editar Presa' : '➕ Nueva Presa'" [modal]="true" [style]="{ width: '450px' }" [draggable]="false" [resizable]="false">
+    <p-dialog [(visible)]="modalPresaVisible" [header]="presaSeleccionada ? 'Editar Presa' : 'Nueva Presa'" [modal]="true" [style]="{ width: '450px' }" [draggable]="false" [resizable]="false">
       <div class="form-group">
         <label class="form-label">Nombre de la presa *</label>
         <input type="text" name="nombre" [(ngModel)]="presaForm.nombre" class="form-input" placeholder="Ej: Seco de pollo" />
@@ -291,7 +452,7 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
     </p-dialog>
 
     <!-- MODAL: Plato del Menú (con tipo automático) -->
-    <p-dialog [(visible)]="modalPlatoVisible" [header]="platoSeleccionado ? '✏️ Editar ' + getNombreTipo(platoForm.tipoMenu) : '➕ Nuevo ' + getNombreTipo(subTabMenu)" [modal]="true" [style]="{ width: '500px' }" [draggable]="false" [resizable]="false">
+    <p-dialog [(visible)]="modalPlatoVisible" [header]="platoSeleccionado ? 'Editar ' + getNombreTipo(platoForm.tipoMenu) : 'Nuevo ' + getNombreTipo(subTabMenu)" [modal]="true" [style]="{ width: '500px' }" [draggable]="false" [resizable]="false">
       <div class="form-group">
         <label class="form-label">Nombre del plato *</label>
         <input type="text" name="nombre" [(ngModel)]="platoForm.nombre" class="form-input" placeholder="Ej: Frejoles" />
@@ -310,9 +471,9 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
       <div class="form-group" *ngIf="platoSeleccionado">
         <label class="form-label">Tipo de plato *</label>
         <select name="tipoMenu" [(ngModel)]="platoForm.tipoMenu" class="form-input">
-          <option value="ENTRADA">🥗 Entrada</option>
-          <option value="SEGUNDO">🍛 Segundo</option>
-          <option value="BEBIDA">🥤 Bebida</option>
+          <option value="ENTRADA">Entrada</option>
+          <option value="SEGUNDO">Segundo</option>
+          <option value="BEBIDA">Bebida</option>
         </select>
       </div>
 
@@ -327,7 +488,7 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
       <!-- Selector de presas (solo si es SEGUNDO y permite cambio) -->
       <div class="form-group" *ngIf="platoForm.tipoMenu === 'SEGUNDO' && platoForm.permiteCambioPresa">
         <label class="form-label">Selecciona las presas disponibles:</label>
-        <p class="helper-text">💡 La primera presa que marques será la opción por defecto.</p>
+        <p class="helper-text"><app-icon name="lightbulb" [size]="14"></app-icon> La primera presa que marques será la opción por defecto.</p>
         <div class="presas-list">
           <label *ngFor="let presa of presasActivas" class="presa-checkbox">
             <input type="checkbox" [checked]="isPresaSelected(presa.id)" (change)="togglePresa(presa.id)">
@@ -344,6 +505,75 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
           {{platoSeleccionado ? 'Actualizar' : 'Crear'}}
         </button>
       </div>
+    </p-dialog>
+
+    <!-- MODAL: Plato a la Carta -->
+    <p-dialog
+      [(visible)]="modalPlatoCartaVisible"
+      [header]="platoCartaSeleccionado ? 'Editar plato a la carta' : 'Nuevo plato a la carta'"
+      [modal]="true"
+      [draggable]="false"
+      [resizable]="false"
+      position="center"
+      [style]="{ width: '620px', maxWidth: '95vw' }">
+      <form autocomplete="off" (ngSubmit)="guardarPlatoCarta()" class="carta-form">
+        <div class="carta-form-grid">
+          <div class="form-group carta-field-full">
+            <label class="form-label">Nombre *</label>
+            <input
+              type="text"
+              name="nombreCarta"
+              [(ngModel)]="platoCartaForm.nombre"
+              class="form-input"
+              autocomplete="off"
+              placeholder="Ej: Lomo saltado" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Precio (S/) *</label>
+            <input
+              type="number"
+              name="precioCarta"
+              [(ngModel)]="platoCartaForm.precio"
+              class="form-input"
+              min="0.01"
+              step="0.01"
+              placeholder="0.00" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Stock *</label>
+            <input
+              type="number"
+              name="stockCarta"
+              [(ngModel)]="platoCartaForm.stock"
+              class="form-input"
+              min="0"
+              step="1"
+              placeholder="0" />
+          </div>
+
+          <div class="form-group carta-field-full">
+            <label class="switch-label">
+              <span>
+                <strong>Activo</strong>
+                <small>Visible para la toma de pedidos</small>
+              </span>
+              <span class="switch">
+                <input type="checkbox" name="activoCarta" [(ngModel)]="platoCartaForm.activo" />
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div class="dialog-footer">
+          <button type="button" class="btn-secondary" (click)="modalPlatoCartaVisible = false">Cancelar</button>
+          <button type="submit" class="btn-primary" [disabled]="guardandoPlatoCarta">
+            {{ guardandoPlatoCarta ? 'Guardando...' : (platoCartaSeleccionado ? 'Actualizar' : 'Crear plato') }}
+          </button>
+        </div>
+      </form>
     </p-dialog>
   `,
   styles: [`
@@ -424,6 +654,11 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
     .configurar-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem; padding: 1.5rem; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-radius: 12px; border: 1px solid #bbf7d0; }
     .configurar-subtitle { margin: 0.5rem 0 0 0; color: #166534; font-size: 0.9rem; }
     .btn-large { padding: 0.85rem 1.75rem; font-size: 1rem; font-weight: 600; }
+    .loading-config { display: flex; align-items: center; gap: 1rem; padding: 1.5rem; background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; margin-bottom: 1.5rem; }
+    .loading-spinner { width: 28px; height: 28px; border: 3px solid #e5e7eb; border-top-color: #16a34a; border-radius: 50%; animation: config-spin 0.8s linear infinite; flex-shrink: 0; }
+    .loading-config strong { display: block; font-size: 0.95rem; color: #0f172a; }
+    .loading-config p { margin: 0.2rem 0 0; font-size: 0.82rem; color: #64748b; }
+    @keyframes config-spin { to { transform: rotate(360deg); } }
     .configurar-section { margin-bottom: 1.5rem; padding: 1.5rem; background: #fff; border-radius: 12px; border: 1px solid #e5e5e5; }
     .subsection-title { font-size: 1.1rem; font-weight: 600; margin: 0 0 1rem 0; color: #1a1a1a; }
     .platos-config-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; }
@@ -449,18 +684,207 @@ import { MenuDiaService, ConfigurarMenuDiaRequest } from '../../../../core/servi
     .stat-card { background: #fff; padding: 1rem 1.5rem; border-radius: 8px; border: 1px solid #bfdbfe; display: flex; flex-direction: column; align-items: center; min-width: 120px; }
     .stat-number { font-size: 1.75rem; font-weight: 700; color: #1e40af; }
     .stat-label { font-size: 0.8rem; color: #64748b; text-transform: uppercase; font-weight: 600; margin-top: 0.25rem; }
+
+    /* ═══════════════════════════════════════════════════════════ */
+    /* PRECIOS / CONFIGURACIÓN */
+    /* ═══════════════════════════════════════════════════════════ */
+    .precios-card { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 1.5rem; }
+    .precios-header { margin-bottom: 1.5rem; }
+    .precios-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .precios-grid .form-group { margin-bottom: 0; }
+    .precios-card .dialog-footer { margin-top: 1.5rem; }
+    @media (max-width: 700px) { .precios-grid { grid-template-columns: 1fr; } }
+
+    /* ═══════════════════════════════════════════════════════════ */
+    /* PLATOS A LA CARTA */
+    /* ═══════════════════════════════════════════════════════════ */
+    .carta-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .carta-heading { display: flex; flex-direction: column; gap: 0.2rem; }
+    .carta-subtitle { margin: 0; font-size: 0.88rem; color: #64748b; }
+    .carta-btn-icon { width: 16px; height: 16px; }
+    .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; }
+    .carta-filters { display: flex; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .carta-search { position: relative; flex: 1 1 280px; max-width: 420px; }
+    .carta-search input { width: 100%; box-sizing: border-box; padding: 0.65rem 0.85rem 0.65rem 2.35rem; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.88rem; font-family: inherit; background: #fff; }
+    .carta-search input:focus { outline: none; border-color: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12); }
+    .carta-search .carta-icon { position: absolute; left: 0.8rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #94a3b8; pointer-events: none; }
+    .carta-table { min-width: 880px; }
+    .precio-cell { font-weight: 700; color: #16a34a; white-space: nowrap; }
+    .stock-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.76rem; font-weight: 700; background: #f1f5f9; color: #475569; }
+    .stock-low { background: #fef3c7; color: #92400e; }
+    .stock-empty { background: #fee2e2; color: #b91c1c; }
+    .carta-action-icon { width: 14px; height: 14px; }
+    .btn-delete { background: #fee2e2; color: #991b1b; }
+    .btn-delete:hover { background: #fecaca; }
+    .carta-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #e5e7eb; border-top-color: #16a34a; border-radius: 50%; animation: carta-spin 0.8s linear infinite; vertical-align: middle; margin-right: 0.5rem; }
+    @keyframes carta-spin { to { transform: rotate(360deg); } }
+    .carta-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .carta-field-full { grid-column: 1 / -1; }
+    .carta-form .form-group { margin-bottom: 0; }
+    .switch-label { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 1rem; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; cursor: pointer; }
+    .switch-label strong { display: block; font-size: 0.88rem; color: #0f172a; }
+    .switch-label small { display: block; margin-top: 0.15rem; font-size: 0.75rem; color: #64748b; font-weight: 400; }
+    .switch { position: relative; display: inline-block; width: 46px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch-slider { position: absolute; cursor: pointer; inset: 0; background: #cbd5e1; border-radius: 999px; transition: background 0.2s; }
+    .switch-slider::before { content: ''; position: absolute; height: 20px; width: 20px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
+    .switch input:checked + .switch-slider { background: #16a34a; }
+    .switch input:checked + .switch-slider::before { transform: translateX(20px); }
+    @media (max-width: 600px) {
+      .carta-form-grid { grid-template-columns: 1fr; }
+      .carta-field-full { grid-column: auto; }
+    }
+
+    /* ═══════════════════════════════════════════════════════════ */
+    /* WARM RESTAURANT THEME OVERRIDES */
+    /* ═══════════════════════════════════════════════════════════ */
+    .container { color: var(--app-text); }
+    .header { border-bottom-color: var(--app-border); }
+    .header-title { display: flex; align-items: center; gap: 0.9rem; }
+    .header-icon {
+      width: 46px; height: 46px; border-radius: 13px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--app-accent-soft); color: var(--app-accent); border: 1px solid #FED7AA;
+    }
+    .title { color: var(--app-text); }
+    .subtitle { color: var(--app-muted); }
+
+    .tabs {
+      display: flex; gap: 0.5rem; margin-bottom: 2rem; border-bottom: none;
+      flex-wrap: nowrap; overflow-x: auto; white-space: nowrap;
+      padding-bottom: 0.25rem; scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.65rem 1rem; border: 1px solid var(--app-border); border-radius: 999px;
+      background: var(--app-surface); color: var(--app-muted);
+      font-size: 0.88rem; font-weight: 500; margin-bottom: 0; white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .tab:hover { color: var(--app-accent-hover); border-color: #FED7AA; background: var(--app-accent-soft); }
+    .tab.active { background: var(--app-accent-soft); color: var(--app-accent-hover); border-color: var(--app-accent); font-weight: 600; }
+
+    .btn-primary { background: var(--app-accent); color: #fff; border-radius: 10px; }
+    .btn-primary:hover:not(:disabled) { background: var(--app-accent-hover); }
+    .btn-secondary { background: #F5F5F4; color: var(--app-muted); border-radius: 10px; }
+    .btn-secondary:hover { background: #E7E5E4; }
+
+    .table-container { background: var(--app-surface); border-color: var(--app-border); border-radius: var(--app-radius-sm); box-shadow: var(--app-shadow); }
+    .simple-table th { background: #F5F5F4; color: var(--app-muted); border-bottom-color: var(--app-border); }
+    .simple-table td { border-bottom-color: #F5F5F4; }
+    .simple-table tr:hover { background: #FDFCFB; }
+    .section-title { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--app-text); }
+    .subsection-title { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--app-text); }
+
+    .badge-success { background: var(--app-success-soft); color: var(--app-success); }
+    .badge-danger { background: var(--app-danger-soft); color: var(--app-danger); }
+    .badge-info { background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .btn-edit { background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .btn-edit:hover { background: #FFEDD5; }
+    .btn-deactivate { background: var(--app-danger-soft); color: var(--app-danger); }
+    .btn-deactivate:hover { background: #FEE2E2; }
+    .btn-activate { background: var(--app-success-soft); color: var(--app-success); }
+    .btn-activate:hover { background: #DCFCE7; }
+    .btn-action { display: inline-flex; align-items: center; gap: 0.3rem; }
+
+    .form-label { color: var(--app-text); }
+    .form-input { border-color: var(--app-border); border-radius: 9px; color: var(--app-text); background: var(--app-surface); }
+    .form-input:focus { border-color: var(--app-accent); box-shadow: 0 0 0 3px rgba(217, 93, 57, 0.12); }
+    .helper-text { color: var(--app-muted); display: inline-flex; align-items: center; gap: 0.35rem; }
+    .presas-list { border-color: var(--app-border); background: #FDFCFB; }
+    .presa-checkbox { border-color: var(--app-border); }
+    .presa-checkbox:hover { border-color: var(--app-accent); background: var(--app-accent-soft); }
+    .precio-tag { color: var(--app-accent-hover); }
+    .tag-presa { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .inline-status { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--app-muted); }
+
+    .sub-tabs { background: #F5F5F4; border-color: var(--app-border); }
+    .sub-tab { color: var(--app-muted); border-radius: 999px; }
+    .sub-tab:hover { background: var(--app-surface); color: var(--app-text); }
+    .sub-tab.active { background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .count-badge { background: #E7E5E4; color: var(--app-muted); }
+    .sub-tab.active .count-badge { background: #FFEDD5; color: var(--app-accent-hover); }
+
+    .configurar-header { background: linear-gradient(135deg, #FFF7ED 0%, #FFEDD5 100%); border-color: #FED7AA; }
+    .configurar-subtitle { color: #9A3412; }
+    .configurar-section { border-color: var(--app-border); background: var(--app-surface); }
+    .plato-config-item, .presa-config-item { border-color: var(--app-border); background: #FDFCFB; }
+    .stock-input { border-color: var(--app-border); }
+    .stock-input:focus { border-color: var(--app-accent); }
+    .resumen-config { background: var(--app-accent-soft); border-color: #FED7AA; }
+    .resumen-title { color: var(--app-accent-hover); display: inline-flex; align-items: center; gap: 0.4rem; }
+    .stat-card { border-color: #FED7AA; background: var(--app-surface); }
+    .stat-number { color: var(--app-accent-hover); }
+    .loading-config { border-color: var(--app-border); background: var(--app-surface); }
+    .loading-spinner { border-color: #F5F5F4; border-top-color: var(--app-accent); }
+    .loading-config strong { color: var(--app-text); }
+    .loading-config p { color: var(--app-muted); }
+
+    .precios-card { border-color: var(--app-border); background: var(--app-surface); box-shadow: var(--app-shadow); }
+    .empty-helper { color: var(--app-muted); }
+
+    .carta-subtitle { color: var(--app-muted); }
+    .carta-search input { border-color: var(--app-border); border-radius: 9px; }
+    .carta-search input:focus { border-color: var(--app-accent); box-shadow: 0 0 0 3px rgba(217, 93, 57, 0.12); }
+    .carta-search .carta-icon { color: var(--app-muted); }
+    .precio-cell { color: var(--app-accent-hover); }
+    .stock-pill { background: #F5F5F4; color: var(--app-muted); }
+    .stock-low { background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .stock-empty { background: var(--app-danger-soft); color: var(--app-danger); }
+    .btn-delete { background: var(--app-danger-soft); color: var(--app-danger); }
+    .btn-delete:hover { background: #FEE2E2; }
+    .carta-spinner { border-color: #F5F5F4; border-top-color: var(--app-accent); }
+    .switch-label { border-color: var(--app-border); background: #FDFCFB; }
+    .switch input:checked + .switch-slider { background: var(--app-accent); }
+    .tipo-readonly { background: #FDFCFB; border-color: var(--app-border); }
+    .hint-text { color: var(--app-muted); }
+    .checkbox-label { color: var(--app-text); }
+    .dialog-footer .btn-primary { background: var(--app-accent); }
+
+    /* ═══════════════════════════════════════════════════════════ */
+    /* MOBILE (< 768px) */
+    /* ═══════════════════════════════════════════════════════════ */
+    @media (max-width: 767px) {
+      .container { padding: 1rem; max-width: 100%; }
+      .header { padding-bottom: 1rem; }
+      .header-title { align-items: flex-start; }
+      .actions-bar { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+      .actions-bar .btn-primary { width: 100%; justify-content: center; }
+      .table-container { overflow-x: auto; width: 100%; max-width: 100%; }
+      .simple-table { min-width: 720px; }
+      .carta-toolbar { flex-direction: column; align-items: stretch; }
+      .carta-toolbar .btn-primary { width: 100%; justify-content: center; }
+      .carta-filters { flex-direction: column; }
+      .carta-search { max-width: 100%; width: 100%; }
+      .carta-table { min-width: 780px; }
+      .configurar-header { flex-direction: column; align-items: stretch; gap: 1rem; }
+      .configurar-header .btn-large { width: 100%; justify-content: center; }
+      .precios-grid { grid-template-columns: 1fr; }
+      .carta-form-grid { grid-template-columns: 1fr; }
+      .carta-field-full { grid-column: auto; }
+      .tabs { max-width: 100%; }
+      .tab { flex: 0 0 auto; }
+      .sub-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+      .sub-tabs::-webkit-scrollbar { display: none; }
+      .sub-tab { flex: 0 0 auto; white-space: nowrap; }
+      .dialog-footer { flex-direction: column-reverse; }
+      .dialog-footer .btn-primary, .dialog-footer .btn-secondary { width: 100%; justify-content: center; }
+    }
   `]
 })
 export class AdminCatalogoComponent implements OnInit {
   private presaService = inject(PresaService);
   private platoMenuService = inject(PlatoMenuService);
   private menuDiaService = inject(MenuDiaService);
+  private menuService = inject(MenuService);
+  private platoCartaService = inject(PlatoCartaService);
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
   private cdr = inject(ChangeDetectorRef);
 
-  tabActiva: 'presas' | 'menu' | 'carta' | 'configurar' | null = null;
-  subTabMenu: 'ENTRADA' | 'SEGUNDO' | 'BEBIDA' = 'ENTRADA'; // ✅ NUEVO: sub-pestaña
+  tabActiva: 'presas' | 'menu' | 'carta' | 'configurar' | 'precios' | null = 'presas';
+  subTabMenu: 'ENTRADA' | 'SEGUNDO' | 'BEBIDA' = 'ENTRADA'; //  NUEVO: sub-pestaña
   
   presas: Presa[] = [];
   presasActivas: Presa[] = [];
@@ -471,6 +895,10 @@ export class AdminCatalogoComponent implements OnInit {
   
   cargando = false;
   cargandoPlatos = false;
+  cargandoConfiguracion = false;
+  cargandoPlatosCarta = false;
+  cargandoPrecios = false;
+  guardandoPrecios = false;
   procesandoConfiguracion = false;
   
   modalPresaVisible = false;
@@ -488,19 +916,47 @@ export class AdminCatalogoComponent implements OnInit {
   presasDiaSeleccionadasIds: number[] = [];
   presasStockMap: { [key: number]: number } = {};
 
-  ngOnInit() {}
+  // ── Configuración de precios ──
+  configuracionForm: ConfiguracionRequest = {
+    precioMenu: 0,
+    precioMenuSinEntrada: 0,
+    costoDescartable: 0,
+    costoDelivery: 0
+  };
 
-  cambiarTab(tab: 'presas' | 'menu' | 'carta' | 'configurar') {
+  // ── Platos a la carta ──
+  platosCarta: PlatoCarta[] = [];
+  busquedaCarta = '';
+  modalPlatoCartaVisible = false;
+  platoCartaSeleccionado: PlatoCarta | null = null;
+  guardandoPlatoCarta = false;
+  platoCartaForm: PlatoCartaRequest = {
+    nombre: '',
+    precio: 0,
+    stock: 0,
+    activo: true
+  };
+
+  ngOnInit() {
+    this.cambiarTab('presas');
+  }
+
+  cambiarTab(tab: 'presas' | 'menu' | 'carta' | 'configurar' | 'precios') {
     this.tabActiva = tab;
     if (tab === 'presas' && this.presas.length === 0) this.cargarPresas();
     if (tab === 'menu') {
       this.cargarPlatosMenu();
       this.cargarPresasActivas();
     }
+    if (tab === 'carta') {
+      this.cargarPlatosCarta();
+    }
     if (tab === 'configurar') {
-      this.cargarPresasActivas();
-      this.cargarPlatosMenuActivos();
-      this.cargarMenuDiaConfigurado();
+      this.cargandoConfiguracion = true;
+      this.cargarConfiguracionMenuDia();
+    }
+    if (tab === 'precios') {
+      this.cargarConfiguracionPrecios();
     }
   }
 
@@ -508,7 +964,7 @@ export class AdminCatalogoComponent implements OnInit {
     this.subTabMenu = tipo;
   }
 
-  // ✅ Filtra los platos por tipo actual
+  //  Filtra los platos por tipo actual
   platosPorTipo(tipo: string): PlatoMenu[] {
     return this.platosMenu.filter(p => p.tipoMenu === tipo);
   }
@@ -532,6 +988,141 @@ export class AdminCatalogoComponent implements OnInit {
   }
 
   // ═══════════════════════════════════════════════════════════
+  // LÓGICA DE PLATOS A LA CARTA
+  // ═══════════════════════════════════════════════════════════
+  get platosCartaFiltrados(): PlatoCarta[] {
+    const q = this.busquedaCarta.trim().toLowerCase();
+    if (!q) {
+      return this.platosCarta;
+    }
+    return this.platosCarta.filter(plato => plato.nombre.toLowerCase().includes(q));
+  }
+
+  cargarPlatosCarta() {
+    this.cargandoPlatosCarta = true;
+    this.cdr.detectChanges();
+
+    this.platoCartaService.listar().subscribe({
+      next: (platos) => {
+        this.platosCarta = platos;
+        this.cargandoPlatosCarta = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.cargandoPlatosCarta = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: obtenerMensajeError(err, 'No se pudieron cargar los platos a la carta')
+        });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  abrirModalPlatoCarta(plato?: PlatoCarta) {
+    this.platoCartaSeleccionado = plato || null;
+    this.platoCartaForm = plato
+      ? {
+          nombre: plato.nombre,
+          precio: plato.precio,
+          stock: plato.stock,
+          activo: plato.activo
+        }
+      : {
+          nombre: '',
+          precio: 0,
+          stock: 0,
+          activo: true
+        };
+    this.modalPlatoCartaVisible = true;
+  }
+
+  guardarPlatoCarta() {
+    const nombre = this.platoCartaForm.nombre.trim();
+    const precio = Number(this.platoCartaForm.precio);
+    const stock = Number(this.platoCartaForm.stock);
+
+    if (!nombre) {
+      this.messageService.add({ severity: 'warn', summary: 'Datos incompletos', detail: 'El nombre es obligatorio' });
+      return;
+    }
+    if (!Number.isFinite(precio) || precio <= 0) {
+      this.messageService.add({ severity: 'warn', summary: 'Precio inválido', detail: 'El precio debe ser mayor a 0' });
+      return;
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      this.messageService.add({ severity: 'warn', summary: 'Stock inválido', detail: 'El stock debe ser un entero mayor o igual a 0' });
+      return;
+    }
+
+    this.guardandoPlatoCarta = true;
+    const payload: PlatoCartaRequest = {
+      nombre,
+      precio,
+      stock,
+      activo: this.platoCartaForm.activo
+    };
+
+    const accion = this.platoCartaSeleccionado
+      ? this.platoCartaService.actualizar(this.platoCartaSeleccionado.id, payload)
+      : this.platoCartaService.crear(payload);
+
+    accion.subscribe({
+      next: () => {
+        this.guardandoPlatoCarta = false;
+        this.messageService.add({
+          severity: 'success',
+          summary: '¡Éxito!',
+          detail: this.platoCartaSeleccionado ? 'Plato actualizado' : 'Plato creado'
+        });
+        this.modalPlatoCartaVisible = false;
+        this.cargarPlatosCarta();
+      },
+      error: (err) => {
+        this.guardandoPlatoCarta = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: obtenerMensajeError(err, 'No se pudo guardar el plato')
+        });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  eliminarPlatoCarta(plato: PlatoCarta) {
+    this.confirmationService.confirm({
+      message: `¿Eliminar el plato "${plato.nombre}"? Esta acción no se puede deshacer.`,
+      header: 'Eliminar plato',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Sí, eliminar',
+      rejectLabel: 'Cancelar',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => {
+        this.platoCartaService.eliminar(plato.id).subscribe({
+          next: () => {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Plato eliminado',
+              detail: `"${plato.nombre}" fue eliminado correctamente`
+            });
+            this.cargarPlatosCarta();
+          },
+          error: (err) => {
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Error',
+              detail: obtenerMensajeError(err, 'No se pudo eliminar el plato')
+            });
+            this.cdr.detectChanges();
+          }
+        });
+      }
+    });
+  }
+
+  // ═══════════════════════════════════════════════════════════
   // LÓGICA DE PRESAS
   // ═══════════════════════════════════════════════════════════
   cargarPresas() {
@@ -542,16 +1133,24 @@ export class AdminCatalogoComponent implements OnInit {
         this.cargando = false;
         this.cdr.detectChanges();
       },
-      error: () => {
+      error: (err) => {
         this.cargando = false;
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar las presas' });
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudieron cargar las presas') });
+        this.cdr.detectChanges();
       }
     });
   }
 
   cargarPresasActivas() {
     this.presaService.listar().subscribe({
-      next: (presas) => this.presasActivas = presas.filter(p => p.activo)
+      next: (presas) => {
+        this.presasActivas = presas.filter(p => p.activo);
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudieron cargar las presas activas') });
+        this.cdr.detectChanges();
+      }
     });
   }
 
@@ -574,7 +1173,7 @@ export class AdminCatalogoComponent implements OnInit {
         this.cargarPresas();
         if (this.tabActiva === 'menu' || this.tabActiva === 'configurar') this.cargarPresasActivas();
       },
-      error: (err) => this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'No se pudo guardar' })
+      error: (err) => this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudo guardar') })
     });
   }
 
@@ -597,9 +1196,10 @@ export class AdminCatalogoComponent implements OnInit {
         this.cargandoPlatos = false;
         this.cdr.detectChanges();
       },
-      error: () => {
+      error: (err) => {
         this.cargandoPlatos = false;
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los platos' });
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudieron cargar los platos') });
+        this.cdr.detectChanges();
       }
     });
   }
@@ -611,6 +1211,11 @@ export class AdminCatalogoComponent implements OnInit {
         this.platosMenuActivosEntradas = activos.filter(p => p.tipoMenu === 'ENTRADA');
         this.platosMenuActivosSegundos = activos.filter(p => p.tipoMenu === 'SEGUNDO');
         this.platosMenuActivosBebidas = activos.filter(p => p.tipoMenu === 'BEBIDA');
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudieron cargar los platos activos') });
+        this.cdr.detectChanges();
       }
     });
   }
@@ -621,7 +1226,7 @@ export class AdminCatalogoComponent implements OnInit {
       this.platoForm = { nombre: plato.nombre, tipoMenu: plato.tipoMenu, permiteCambioPresa: plato.permiteCambioPresa };
       this.presasSeleccionadasIds = plato.presasAsociadas?.map(p => p.id) || [];
     } else {
-      // ✅ NUEVO: El tipo se fija según la sub-pestaña activa
+      //  NUEVO: El tipo se fija según la sub-pestaña activa
       this.platoForm = { nombre: '', tipoMenu: this.subTabMenu, permiteCambioPresa: false };
       this.presasSeleccionadasIds = [];
     }
@@ -668,7 +1273,7 @@ export class AdminCatalogoComponent implements OnInit {
         this.cargarPlatosMenu();
         if (this.tabActiva === 'configurar') this.cargarPlatosMenuActivos();
       },
-      error: (err) => this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'No se pudo guardar' })
+      error: (err) => this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudo guardar') })
     });
   }
 
@@ -683,6 +1288,53 @@ export class AdminCatalogoComponent implements OnInit {
   // ═══════════════════════════════════════════════════════════
   // LÓGICA: CONFIGURAR MENÚ DEL DÍA
   // ═══════════════════════════════════════════════════════════
+  /**
+   * Carga en paralelo platos, presas y la configuración del día.
+   * Se usa al entrar por primera vez a la pestaña para evitar que la
+   * vista muestre "No hay ..." mientras las peticiones están en curso.
+   */
+  cargarConfiguracionMenuDia() {
+    this.cargandoConfiguracion = true;
+    this.cdr.detectChanges();
+
+    forkJoin({
+      platos: this.platoMenuService.listar(),
+      presas: this.presaService.listar(),
+      config: this.menuDiaService.obtenerConfigurado()
+    }).subscribe({
+      next: ({ platos, presas, config }) => {
+        this.platosMenu = platos;
+        this.presas = presas;
+
+        const activos = platos.filter(p => p.activo);
+        this.platosMenuActivosEntradas = activos.filter(p => p.tipoMenu === 'ENTRADA');
+        this.platosMenuActivosSegundos = activos.filter(p => p.tipoMenu === 'SEGUNDO');
+        this.platosMenuActivosBebidas = activos.filter(p => p.tipoMenu === 'BEBIDA');
+        this.presasActivas = presas.filter(p => p.activo);
+
+        this.platosSeleccionadosIds = config.platos?.map((p: any) => p.id) || [];
+        this.platosStockMap = {};
+        config.platos?.forEach((p: any) => { this.platosStockMap[p.id] = p.stock; });
+
+        this.presasDiaSeleccionadasIds = config.presas?.map((p: any) => p.id) || [];
+        this.presasStockMap = {};
+        config.presas?.forEach((p: any) => { this.presasStockMap[p.id] = p.stock; });
+
+        this.cargandoConfiguracion = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.cargandoConfiguracion = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: obtenerMensajeError(err, 'No se pudo cargar la configuración del menú del día')
+        });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
   cargarMenuDiaConfigurado() {
     this.menuDiaService.obtenerConfigurado().subscribe({
       next: (config: any) => {
@@ -701,6 +1353,7 @@ export class AdminCatalogoComponent implements OnInit {
         this.platosStockMap = {};
         this.presasDiaSeleccionadasIds = [];
         this.presasStockMap = {};
+        this.cdr.detectChanges();
       }
     });
   }
@@ -737,6 +1390,85 @@ export class AdminCatalogoComponent implements OnInit {
     return this.platosSeleccionadosIds.reduce((sum, id) => sum + (this.platosStockMap[id] || 0), 0);
   }
 
+  cargarConfiguracionPrecios() {
+    this.cargandoPrecios = true;
+    this.cdr.detectChanges();
+
+    this.menuService.getConfiguracion().subscribe({
+      next: (config) => {
+        this.configuracionForm = {
+          precioMenu: config.precioMenu ?? 0,
+          precioMenuSinEntrada: config.precioMenuSinEntrada ?? config.precioMenu ?? 0,
+          costoDescartable: config.costoDescartable ?? 0,
+          costoDelivery: config.costoDelivery ?? 0
+        };
+        this.cargandoPrecios = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.cargandoPrecios = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: obtenerMensajeError(err, 'No se pudo cargar la configuración de precios')
+        });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  guardarPrecios() {
+    const precioMenu = Number(this.configuracionForm.precioMenu);
+    const precioMenuSinEntrada = Number(this.configuracionForm.precioMenuSinEntrada);
+    const costoDescartable = Number(this.configuracionForm.costoDescartable);
+    const costoDelivery = Number(this.configuracionForm.costoDelivery);
+    const valores = [precioMenu, precioMenuSinEntrada, costoDescartable, costoDelivery];
+
+    if (valores.some(valor => !Number.isFinite(valor) || valor < 0)) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Datos inválidos',
+        detail: 'Todos los precios deben ser números mayores o iguales a 0'
+      });
+      return;
+    }
+
+    this.guardandoPrecios = true;
+    const payload: ConfiguracionRequest = {
+      precioMenu,
+      precioMenuSinEntrada,
+      costoDescartable,
+      costoDelivery
+    };
+
+    this.menuService.actualizarConfiguracion(payload).subscribe({
+      next: (config) => {
+        this.guardandoPrecios = false;
+        this.configuracionForm = {
+          precioMenu: config.precioMenu ?? precioMenu,
+          precioMenuSinEntrada: config.precioMenuSinEntrada ?? precioMenuSinEntrada,
+          costoDescartable: config.costoDescartable ?? costoDescartable,
+          costoDelivery: config.costoDelivery ?? costoDelivery
+        };
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Precios actualizados',
+          detail: 'La configuración se guardó correctamente'
+        });
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.guardandoPrecios = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: obtenerMensajeError(err, 'No se pudieron guardar los precios')
+        });
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
   publicarMenuDia() {
     if (this.platosSeleccionadosIds.length === 0 && this.presasDiaSeleccionadasIds.length === 0) {
       this.messageService.add({ severity: 'warn', summary: 'Atención', detail: 'Debes seleccionar al menos un plato o presa' });
@@ -765,7 +1497,7 @@ export class AdminCatalogoComponent implements OnInit {
             this.cargarMenuDiaConfigurado();
           },
           error: (err) => {
-            this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'No se pudo publicar' });
+            this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudo publicar') });
             this.procesandoConfiguracion = false;
           }
         });
@@ -791,7 +1523,7 @@ export class AdminCatalogoComponent implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Éxito', detail: `"${nombre}" ${accionTexto}do correctamente` });
             callback();
           },
-          error: () => this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cambiar el estado' })
+          error: (err: any) => this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudo cambiar el estado') })
         });
       }
     });

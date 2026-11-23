@@ -3,6 +3,13 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { Cliente } from '../../shared/models/menu.model';
 
+export interface RucResponse {
+  ruc: string;
+  razonSocial: string;
+  direccion: string;
+  estado: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -10,9 +17,17 @@ export class ClienteService {
   private http = inject(HttpClient);
   private apiUrl = '/api/clientes';
 
+  listar(): Observable<Cliente[]> {
+    return this.http.get<Cliente[]>(this.apiUrl);
+  }
+
   buscarPorTelefono(telefono: string): Observable<Cliente> {
     const params = new HttpParams().set('telefono', telefono);
     return this.http.get<Cliente>(`${this.apiUrl}/buscar`, { params });
+  }
+
+  consultarRuc(ruc: string): Observable<RucResponse> {
+    return this.http.get<RucResponse>(`/api/consultas/ruc/${ruc}`);
   }
 
   crear(cliente: Partial<Cliente>): Observable<Cliente> {

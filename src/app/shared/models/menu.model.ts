@@ -42,6 +42,7 @@ export interface Cliente {
 }
 export interface ConfiguracionResponse {
   precioMenu: number;
+  precioMenuSinEntrada?: number;
   costoDescartable: number;
   costoDelivery: number;
 }
@@ -49,7 +50,6 @@ export interface ConfiguracionResponse {
 export interface PlatoCarta {
   id: number;
   nombre: string;
-  categoria: string;
   precio: number;
   stock: number;
   activo: boolean;

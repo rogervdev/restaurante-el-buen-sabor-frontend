@@ -1,12 +1,16 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { MessageService, ConfirmationService } from 'primeng/api';
-import { PedidoService } from '../../../../core/services/pedido.service'; // ⚠️ AJUSTA ESTA RUTA A TU SERVICIO REAL
-import { PedidoResponse } from '../../../../shared/models/pedido.model';   // ⚠️ AJUSTA ESTA RUTA A TUS MODELOS
+import { PedidoService } from '../../../../core/services/pedido.service'; //  AJUSTA ESTA RUTA A TU SERVICIO REAL
+import { PedidoResponse } from '../../../../shared/models/pedido.model';   //  AJUSTA ESTA RUTA A TUS MODELOS
+import { AuthService } from '../../../../core/services/auth.service';
+import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
+import { obtenerMensajeError } from '../../../../core/utils/error.util';
+import { ComprobanteModalComponent } from '../../../../shared/components/comprobante-modal/comprobante-modal.component';
 
 @Component({
   selector: 'app-historial-pedidos',
@@ -16,7 +20,9 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
     DialogModule,
     ButtonModule,
     ToastModule,
-    ConfirmDialogModule
+    ConfirmDialogModule,
+    AppIconComponent,
+    ComprobanteModalComponent
   ],
   providers: [MessageService, ConfirmationService],
   template: `
@@ -26,10 +32,12 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
     <div class="container">
       <header class="header">
         <div>
-          <h1 class="title">📜 Historial de Pedidos</h1>
+          <h1 class="title"><app-icon name="history" [size]="22"></app-icon> Historial de Pedidos</h1>
           <p class="subtitle">Pedidos del día {{fechaHoy}}</p>
         </div>
-        <button class="btn-refresh" (click)="cargarPedidos()">🔄 Actualizar</button>
+        <button class="btn-refresh" (click)="cargarPedidos()">
+          <app-icon name="refresh" [size]="16"></app-icon> Actualizar
+        </button>
       </header>
 
       <!-- Resumen del día -->
@@ -79,7 +87,8 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
               <td>{{pedido.fechaHora | date:'HH:mm'}}</td>
               <td>
                 <div class="cliente-info">
-                  <div class="cliente-nombre">{{pedido.clienteNombre}}</div>
+                  <div class="cliente-nombre">{{pedido.clienteNombre || 'Cliente general'}}</div>
+                  <div class="cliente-telefono">{{pedido.clienteTelefono || 'Sin teléfono'}}</div>
                   <div class="cliente-tipo">{{pedido.tipo}} · {{pedido.tipoVenta}}</div>
                 </div>
               </td>
@@ -91,18 +100,23 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
                 </span>
               </td>
               <td class="actions-cell">
-                <button class="btn-action btn-view" (click)="verDetalle(pedido)">👁️ Ver</button>
+                <button class="btn-action btn-receipt" (click)="verComprobante(pedido)">
+                  <app-icon name="clipboard" [size]="14"></app-icon> Comprobante
+                </button>
+                <button class="btn-action btn-view" (click)="verDetalle(pedido)">
+                  <app-icon name="eye" [size]="14"></app-icon> Ver
+                </button>
                 <button 
                   *ngIf="pedido.estado !== 'ANULADO' && pedido.estado !== 'ENTREGADO'"
                   class="btn-action btn-next" 
                   (click)="avanzarEstado(pedido)">
-                  ➡️ {{getSiguienteEstado(pedido.estado)}}
+                  <app-icon name="arrow-right" [size]="14"></app-icon> {{getSiguienteEstado(pedido.estado)}}
                 </button>
                 <button 
-                  *ngIf="pedido.estado !== 'ANULADO' && pedido.estado !== 'ENTREGADO'"
+                  *ngIf="auth.isAdmin() && pedido.estado !== 'ANULADO' && pedido.estado !== 'ENTREGADO'"
                   class="btn-action btn-cancel" 
                   (click)="confirmarAnular(pedido)">
-                  ❌ Anular
+                  <app-icon name="x" [size]="14"></app-icon> Anular
                 </button>
               </td>
             </tr>
@@ -117,7 +131,7 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
     <!-- Modal de Detalle del Pedido -->
     <p-dialog 
       [(visible)]="modalDetalleVisible" 
-      header="📋 Detalle del Pedido" 
+      header="Detalle del Pedido" 
       [modal]="true" 
       [style]="{ width: '600px' }"
       [draggable]="false"
@@ -126,8 +140,12 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
       <div *ngIf="pedidoSeleccionado" class="detalle-container">
         <div class="detalle-header">
           <div class="detalle-info">
-            <h3>Pedido #{{pedidoSeleccionado.id}}</h3>
-            <p>{{pedidoSeleccionado.clienteNombre}} · {{pedidoSeleccionado.tipo}} · {{pedidoSeleccionado.tipoVenta}}</p>
+            <h3><app-icon name="clipboard" [size]="18"></app-icon> Pedido #{{pedidoSeleccionado.id}}</h3>
+            <p>
+              {{pedidoSeleccionado.clienteNombre || 'Cliente general'}}
+              <span *ngIf="pedidoSeleccionado.clienteTelefono"> · {{pedidoSeleccionado.clienteTelefono}}</span>
+              · {{pedidoSeleccionado.tipo}} · {{pedidoSeleccionado.tipoVenta}}
+            </p>
           </div>
           <span class="badge" [class]="getEstadoClass(pedidoSeleccionado.estado)">
             {{pedidoSeleccionado.estado}}
@@ -184,6 +202,12 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
         </div>
       </div>
     </p-dialog>
+
+    <app-comprobante-modal
+      *ngIf="modalComprobanteVisible && pedidoComprobante"
+      [pedido]="pedidoComprobante"
+      (cerrar)="modalComprobanteVisible = false">
+    </app-comprobante-modal>
   `,
   styles: [`
     .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
@@ -212,6 +236,7 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
 
     .cliente-info { display: flex; flex-direction: column; gap: 0.25rem; }
     .cliente-nombre { font-weight: 600; }
+    .cliente-telefono { font-size: 0.78rem; color: var(--app-muted); }
     .cliente-tipo { font-size: 0.8rem; color: #666; }
     .total-cell { font-weight: 700; color: #16a34a; }
 
@@ -247,12 +272,78 @@ import { PedidoResponse } from '../../../../shared/models/pedido.model';   // �
     .detalle-total { border-top: 2px solid #1a1a1a; padding-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
     .total-row { display: flex; justify-content: space-between; font-size: 0.95rem; }
     .total-row.final { font-size: 1.25rem; font-weight: 700; }
+
+    /* ═══════════════════════════════════════════════════════════ */
+    /* WARM RESTAURANT THEME OVERRIDES */
+    /* ═══════════════════════════════════════════════════════════ */
+    .container { color: var(--app-text); }
+    .header { border-bottom-color: var(--app-border); }
+    .title { display: flex; align-items: center; gap: 0.5rem; color: var(--app-text); }
+    .subtitle { color: var(--app-muted); }
+    .btn-refresh { display: inline-flex; align-items: center; gap: 0.4rem; background: var(--app-surface); border: 1px solid var(--app-border); color: var(--app-muted); }
+    .btn-refresh:hover { background: var(--app-accent-soft); border-color: #FED7AA; color: var(--app-accent-hover); }
+    .resumen-card { background: var(--app-surface); border-color: var(--app-border); border-radius: var(--app-radius-sm); box-shadow: var(--app-shadow); }
+    .resumen-numero { color: var(--app-text); }
+    .resumen-label { color: var(--app-muted); }
+    .filtro-btn { border-color: var(--app-border); color: var(--app-muted); background: var(--app-surface); }
+    .filtro-btn:hover { border-color: var(--app-accent); color: var(--app-accent-hover); }
+    .filtro-btn.active { background: var(--app-accent); color: #fff; border-color: var(--app-accent); }
+    .table-container { background: var(--app-surface); border-color: var(--app-border); border-radius: var(--app-radius-sm); box-shadow: var(--app-shadow); }
+    .simple-table th { background: #F5F5F4; color: var(--app-muted); border-bottom-color: var(--app-border); }
+    .simple-table td { border-bottom-color: #F5F5F4; }
+    .simple-table tr:hover { background: #FDFCFB; }
+    .total-cell { color: var(--app-accent-hover); }
+    .badge-pendiente { background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .badge-en_cocina { background: #FFF1E6; color: #9A3412; }
+    .badge-listo { background: var(--app-success-soft); color: var(--app-success); }
+    .badge-entregado { background: #F0FDF4; color: #166534; }
+    .badge-anulado { background: var(--app-danger-soft); color: var(--app-danger); }
+    .btn-action { display: inline-flex; align-items: center; gap: 0.3rem; }
+    .btn-view { background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .btn-view:hover { background: #FFEDD5; }
+    .btn-receipt { background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .btn-receipt:hover { background: #FFEDD5; }
+    .btn-next { background: var(--app-success-soft); color: var(--app-success); }
+    .btn-next:hover { background: #DCFCE7; }
+    .btn-cancel { background: var(--app-danger-soft); color: var(--app-danger); }
+    .btn-cancel:hover { background: #FEE2E2; }
+    .detalle-header { border-bottom-color: var(--app-border); }
+    .detalle-header h3 { display: flex; align-items: center; gap: 0.45rem; color: var(--app-text); }
+    .detalle-header p { color: var(--app-muted); }
+    .detalle-item { background: #FDFCFB; border: 1px solid var(--app-border); }
+    .detalle-item-extras { color: var(--app-muted); }
+    .presa-tag { background: var(--app-accent-soft); color: var(--app-accent-hover); }
+    .detalle-item-observacion { color: var(--app-danger); }
+    .detalle-item-cantidad { color: var(--app-muted); }
+    .detalle-item-precio { color: var(--app-accent-hover); }
+    .detalle-total { border-top-color: var(--app-accent); }
+    .total-row { color: var(--app-muted); }
+    .total-row.final { color: var(--app-text); }
+
+    /* ═══════════════════════════════════════════════════════════ */
+    /* MOBILE (< 768px) */
+    /* ═══════════════════════════════════════════════════════════ */
+    @media (max-width: 767px) {
+      .container { padding: 1rem; max-width: 100%; }
+      .header { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+      .btn-refresh { width: 100%; justify-content: center; }
+      .resumen-cards { grid-template-columns: 1fr 1fr; }
+      .table-container { overflow-x: auto; width: 100%; max-width: 100%; }
+      .simple-table { min-width: 820px; }
+      .filtros { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: none; }
+      .filtros::-webkit-scrollbar { display: none; }
+      .filtro-btn { flex: 0 0 auto; white-space: nowrap; }
+      .actions-cell { flex-wrap: wrap; }
+    }
   `]
 })
 export class HistorialPedidosComponent implements OnInit {
   private pedidoService = inject(PedidoService);
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
+  private cdr = inject(ChangeDetectorRef);
+
+  auth = inject(AuthService);
 
   pedidos: PedidoResponse[] = [];
   pedidosFiltrados: PedidoResponse[] = [];
@@ -261,6 +352,9 @@ export class HistorialPedidosComponent implements OnInit {
   
   modalDetalleVisible = false;
   pedidoSeleccionado: PedidoResponse | null = null;
+
+  pedidoComprobante: PedidoResponse | null = null;
+  modalComprobanteVisible = false;
 
   ngOnInit() {
     this.cargarPedidos();
@@ -283,9 +377,11 @@ export class HistorialPedidosComponent implements OnInit {
       next: (pedidos) => {
         this.pedidos = pedidos;
         this.aplicarFiltro(this.filtroEstado);
+        this.cdr.detectChanges();
       },
-      error: () => {
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los pedidos' });
+      error: (err) => {
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudieron cargar los pedidos') });
+        this.cdr.detectChanges();
       }
     });
   }
@@ -309,6 +405,11 @@ export class HistorialPedidosComponent implements OnInit {
     this.modalDetalleVisible = true;
   }
 
+  verComprobante(pedido: PedidoResponse) {
+    this.pedidoComprobante = pedido;
+    this.modalComprobanteVisible = true;
+  }
+
   avanzarEstado(pedido: PedidoResponse) {
     const siguiente = this.getSiguienteEstado(pedido.estado);
     if (!siguiente) return;
@@ -325,7 +426,7 @@ export class HistorialPedidosComponent implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Estado actualizado', detail: `Pedido #${pedido.id} → ${siguiente}` });
             this.cargarPedidos();
           },
-          error: (err) => this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'No se pudo cambiar el estado' })
+          error: (err) => this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudo cambiar el estado') })
         });
       }
     });
@@ -345,7 +446,7 @@ export class HistorialPedidosComponent implements OnInit {
             this.messageService.add({ severity: 'success', summary: 'Pedido anulado', detail: `Pedido #${pedido.id} anulado y stock devuelto` });
             this.cargarPedidos();
           },
-          error: (err) => this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'No se pudo anular el pedido' })
+          error: (err) => this.messageService.add({ severity: 'error', summary: 'Error', detail: obtenerMensajeError(err, 'No se pudo anular el pedido') })
         });
       }
     });

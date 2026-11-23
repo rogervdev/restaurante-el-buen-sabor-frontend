@@ -1,7 +1,13 @@
 export interface PedidoRequest {
   clienteId?: number;
-  clienteNombre: string;
+  clienteNombre?: string;
   clienteTelefono?: string;
+  clienteNotas?: string;
+  tipoComprobante?: 'BOLETA' | 'FACTURA';
+  serieCorrelativo?: string;
+  conceptoComprobante?: 'DETALLADO' | 'POR_CONSUMO';
+  clienteDocumento?: string;
+  clienteDireccion?: string;
   tipo: 'MESA' | 'LLEVAR';
   tipoVenta: 'MENU' | 'CARTA';
   metodoPago: 'EFECTIVO' | 'YAPE' | 'PLIN' | 'TARJETA' | 'TRANSFERENCIA';
@@ -11,13 +17,13 @@ export interface PedidoRequest {
 }
 
 export interface PedidoDetalleRequest {
-  platoId?: number;                   // ✅ Ahora es opcional (solo para MENÚ)
-  catalogoPlatoCartaId?: number;      // ✅ NUEVO: Para que el backend sepa si es CARTA
+  platoId?: number;                   //  Ahora es opcional (solo para MENÚ)
+  catalogoPlatoCartaId?: number;      //  NUEVO: Para que el backend sepa si es CARTA
   presaId?: number;
-  entradaId?: number;
+  entradaId?: number | null;
   bebidaId?: number;
   cantidad: number;
-  precioUnitario: number;             // ✅ NUEVO: El backend necesita el precio para validarlo
+  precioUnitario: number;             //  NUEVO: El backend necesita el precio para validarlo
   observacion?: string;
 }
 
@@ -25,6 +31,11 @@ export interface PedidoResponse {
   id: number;
   clienteNombre: string;
   clienteTelefono?: string;
+  clienteDocumento?: string;
+  clienteDireccion?: string;
+  tipoComprobante?: string;
+  serieCorrelativo?: string;
+  conceptoComprobante?: string;
   tipo: string;
   tipoVenta: string;
   estado: string;
@@ -54,9 +65,9 @@ export interface PedidoDetalleResponse {
 
 // Interfaz para el carrito (visual)
 export interface CarritoItem {
-  id: number;                         // ✅ Obligatorio para el manejo interno del carrito
-  platoId?: number;                   // ✅ Opcional (si es MENÚ)
-  platoCartaId?: number;              // ✅ NUEVO: Opcional (si es CARTA)
+  id: number;                         //  Obligatorio para el manejo interno del carrito
+  platoId?: number;                   //  Opcional (si es MENÚ)
+  platoCartaId?: number;              //  NUEVO: Opcional (si es CARTA)
   nombrePlato: string;
   nombrePresa?: string;
   nombreEntrada?: string;

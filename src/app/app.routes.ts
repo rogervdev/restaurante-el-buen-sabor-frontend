@@ -1,48 +1,65 @@
 import { Routes } from '@angular/router';
 import { CajeraLayoutComponent } from './layouts/cajera-layout/cajera-layout.component';
 import { PedidosComponent } from './features/cajera/pages/pedidos/pedidos.component';
+import { LoginComponent } from './features/auth/pages/login/login.component';
+import { authGuard, roleGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
+  // Login público
   {
-    path: 'cajera',
+    path: 'login',
+    component: LoginComponent
+  },
+
+  // Zona autenticada (layout con menú por rol)
+  {
+    path: '',
     component: CajeraLayoutComponent,
+    canActivate: [authGuard],
     children: [
       {
-        path: 'pedidos',
-        component: PedidosComponent
+        path: 'cajera/pedidos',
+        component: PedidosComponent,
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'CAJERA'] }
       },
       {
-        path: '',
-        redirectTo: 'pedidos',
+        path: 'cajera',
+        redirectTo: 'cajera/pedidos',
         pathMatch: 'full'
+      },
+      {
+        path: 'admin/catalogo',
+        loadComponent: () => import('./features/admin/pages/admin-catalogo/admin-catalogo.component')
+          .then(m => m.AdminCatalogoComponent),
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] }
+      },
+      {
+        path: 'admin/historial',
+        loadComponent: () => import('./features/admin/pages/historial-pedidos/historial-pedidos.component')
+          .then(m => m.HistorialPedidosComponent),
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'CAJERA'] }
+      },
+      {
+        path: 'admin/usuarios',
+        loadComponent: () => import('./features/admin/pages/usuarios/usuarios.component')
+          .then(m => m.UsuariosComponent),
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN'] }
       }
     ]
   },
-  
-  // ✅ 1. RUTA DEL CATÁLOGO
-  {
-    path: 'admin/catalogo',
-    loadComponent: () => import('./features/admin/pages/admin-catalogo/admin-catalogo.component')
-      .then(m => m.AdminCatalogoComponent)
-  },
 
-  // ✅ 2. RUTA DEL HISTORIAL DE PEDIDOS (NUEVA)
-  {
-    path: 'admin/historial',
-    loadComponent: () => import('./features/admin/pages/historial-pedidos/historial-pedidos.component')
-      .then(m => m.HistorialPedidosComponent)
-  },
-  
-  // ✅ 3. Ruta por defecto (si entras a localhost:4200)
+  // Redirecciones
   {
     path: '',
-    redirectTo: 'cajera/pedidos',
-    pathMatch: 'full'
+    pathMatch: 'full',
+    redirectTo: 'login'
   },
-  
-  // ✅ 4. Ruta comodín: ¡SIEMPRE debe ir al FINAL de todo!
   {
     path: '**',
-    redirectTo: 'cajera/pedidos'
+    redirectTo: 'login'
   }
 ];

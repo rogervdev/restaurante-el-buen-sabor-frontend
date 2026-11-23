@@ -18,10 +18,10 @@ export class PedidoService {
     return this.http.get<PedidoResponse[]>(`${this.apiUrl}/hoy`);
   }
 
-    // ✅ CORREGIDO: El backend espera '?estado=', no '?nuevoEstado='
+    //  CORREGIDO: El backend espera '?estado=', no '?nuevoEstado='
   cambiarEstado(id: number, nuevoEstado: string): Observable<PedidoResponse> {
     return this.http.patch<PedidoResponse>(
-      `${this.apiUrl}/${id}/estado?estado=${nuevoEstado}`, // ⚠️ Cambia "nuevoEstado=" por "estado="
+      `${this.apiUrl}/${id}/estado?estado=${nuevoEstado}`, //  Cambia "nuevoEstado=" por "estado="
       {}
     );
   }

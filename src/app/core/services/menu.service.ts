@@ -3,6 +3,13 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { MenuDiaResponse, ConfiguracionResponse, PlatoCarta } from '../../shared/models/menu.model';
 
+export interface ConfiguracionRequest {
+  precioMenu: number;
+  precioMenuSinEntrada: number;
+  costoDescartable: number;
+  costoDelivery: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -17,10 +24,14 @@ export class MenuService {
     return this.http.get<ConfiguracionResponse>('/api/configuracion');
   }
 
- // 🚀 NUEVO: Obtener platos a la carta
+  actualizarConfiguracion(configuracion: ConfiguracionRequest): Observable<ConfiguracionResponse> {
+    return this.http.put<ConfiguracionResponse>('/api/configuracion', configuracion);
+  }
+
+ //  NUEVO: Obtener platos a la carta
   getPlatosCarta(): Observable<PlatoCarta[]> {
     return this.http.get<PlatoCarta[]>('/api/platos-carta'); 
-    // ⚠️ Asegúrate de que tu Controller en Spring Boot tenga este endpoint: @GetMapping("/api/platos-carta")
+    //  Asegúrate de que tu Controller en Spring Boot tenga este endpoint: @GetMapping("/api/platos-carta")
   }
 
 }
