@@ -67,10 +67,13 @@ export interface PedidoDetalleResponse {
 export interface CarritoItem {
   id: number;                         //  Obligatorio para el manejo interno del carrito
   platoId?: number;                   //  Opcional (si es MENÚ)
-  platoCartaId?: number;              //  NUEVO: Opcional (si es CARTA)
+  platoCartaId?: number;              //  Opcional (si es CARTA)
   nombrePlato: string;
+  presaId?: number;
   nombrePresa?: string;
+  entradaId?: number | null;
   nombreEntrada?: string;
+  bebidaId?: number;
   nombreBebida?: string;
   cantidad: number;
   precioUnitario: number;

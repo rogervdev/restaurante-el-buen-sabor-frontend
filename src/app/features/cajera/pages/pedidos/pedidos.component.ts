@@ -10,26 +10,10 @@ import { MenuService } from '../../../../core/services/menu.service';
 import { PedidoService } from '../../../../core/services/pedido.service';
 import { ClienteService, RucResponse } from '../../../../core/services/cliente.service';
 import { MenuDiaResponse, PlatoMenuResponse, PresaResponse, ConfiguracionResponse, PlatoCarta } from '../../../../shared/models/menu.model';
-import { PedidoRequest, PedidoDetalleRequest, PedidoResponse } from '../../../../shared/models/pedido.model';
+import { PedidoRequest, PedidoDetalleRequest, PedidoResponse, CarritoItem } from '../../../../shared/models/pedido.model';
 import { AppIconComponent } from '../../../../shared/components/app-icon/app-icon.component';
 import { ComprobanteModalComponent } from '../../../../shared/components/comprobante-modal/comprobante-modal.component';
 import { obtenerMensajeError } from '../../../../core/utils/error.util';
-
-export interface CarritoItem {
-  id: number;
-  platoId?: number;               // Para MENÚ
-  platoCartaId?: number;          // Para CARTA
-  nombrePlato: string;
-  presaId?: number;
-  nombrePresa?: string;
-  entradaId?: number | null;
-  nombreEntrada?: string;
-  bebidaId?: number;
-  nombreBebida?: string;
-  cantidad: number;
-  precioUnitario: number;
-  observacion?: string;
-}
 
 @Component({
   selector: 'app-pedidos',
@@ -357,7 +341,7 @@ export interface CarritoItem {
                 <span>S/ {{subtotal.toFixed(2)}}</span>
               </div>
               <div class="total-row" *ngIf="costoDescartable > 0">
-                <span>Descartable ({{totalItems}}x)</span>
+                <span>Descartable ({{segundosEnCarrito}}x)</span>
                 <span>S/ {{costoDescartable.toFixed(2)}}</span>
               </div>
               <div class="total-row" *ngIf="costoDelivery > 0">
@@ -392,8 +376,8 @@ export interface CarritoItem {
               </div>
             </div>
 
-            <button class="btn-confirm" [disabled]="!puedeConfirmar()" (click)="confirmarPedido()">
-              <span>Confirmar pedido</span>
+            <button class="btn-confirm" [disabled]="!puedeConfirmar() || guardandoPedido" (click)="confirmarPedido()">
+              <span>{{ guardandoPedido ? 'Guardando...' : 'Confirmar pedido' }}</span>
               <span class="btn-arrow">→</span>
             </button>
           </div>
@@ -702,6 +686,7 @@ export class PedidosComponent implements OnInit {
 
   pedidoComprobante: PedidoResponse | null = null;
   modalComprobanteVisible = false;
+  guardandoPedido = false;
 
   datosPedidoBase = {
     clienteNombre: '',
@@ -854,6 +839,7 @@ export class PedidosComponent implements OnInit {
 
   cambiarModo(modo: 'MENU' | 'CARTA') {
     this.modoVenta = modo;
+    this.datosPedidoBase.tipoVenta = modo;
     this.limpiarSeleccion();
   }
 
@@ -969,8 +955,17 @@ export class PedidosComponent implements OnInit {
 
   get totalItems(): number { return this.carrito.reduce((sum, item) => sum + item.cantidad, 0); }
   get subtotal(): number { return this.carrito.reduce((sum, item) => sum + (item.precioUnitario * item.cantidad), 0); }
-  get costoDescartable(): number { return (this.datosPedidoBase.tipo === 'LLEVAR') ? (this.totalItems * (this.config?.costoDescartable ?? 0)) : 0; }
-  get costoDelivery(): number { return this.datosPedidoBase.requiereDelivery ? (this.config?.costoDelivery ?? 0) : 0; }
+  get segundosEnCarrito(): number { return this.carrito.reduce((sum, item) => sum + (item.platoId ? item.cantidad : 0), 0); }
+  get costoDescartable(): number {
+    return (this.datosPedidoBase.tipo === 'LLEVAR' && this.modoVenta === 'MENU')
+      ? (this.segundosEnCarrito * (this.config?.costoDescartable ?? 0))
+      : 0;
+  }
+  get costoDelivery(): number {
+    return (this.datosPedidoBase.tipo === 'LLEVAR' && this.datosPedidoBase.requiereDelivery)
+      ? (this.config?.costoDelivery ?? 0)
+      : 0;
+  }
   get total(): number { return this.subtotal + this.costoDescartable + this.costoDelivery; }
 
   puedeConfirmar(): boolean {
@@ -982,12 +977,14 @@ export class PedidosComponent implements OnInit {
   }
 
   confirmarPedido() {
-  if (!this.puedeConfirmar()) {
-    this.messageService.add({ severity: 'warn', summary: 'Datos incompletos', detail: 'Verifica el monto recibido.' });
-    return;
+    if (this.guardandoPedido) {
+      return;
+    }
 
-    
-  }
+    if (!this.puedeConfirmar()) {
+      this.messageService.add({ severity: 'warn', summary: 'Datos incompletos', detail: 'Verifica el monto recibido.' });
+      return;
+    }
 
   if (this.tipoComprobante === 'FACTURA') {
     if (!/^\d{11}$/.test(this.clienteDocumento.trim())) {
@@ -1024,11 +1021,12 @@ export class PedidosComponent implements OnInit {
     detalles: detallesParaBackend 
   };
 
-  // (Opcional pero recomendado para depurar)
-  console.log("Enviando al backend:", pedidoFinal);
+  this.guardandoPedido = true;
+  this.cdr.detectChanges();
 
   this.pedidoService.crearPedido(pedidoFinal).subscribe({
     next: (pedido) => {
+      this.guardandoPedido = false;
       this.messageService.add({
         severity: 'success', 
         summary: '¡Pedido Creado!', 
@@ -1052,12 +1050,14 @@ export class PedidosComponent implements OnInit {
       this.cdr.detectChanges();
     },
     error: (err) => {
+      this.guardandoPedido = false;
       console.error('Error del backend:', err);
       this.messageService.add({ 
         severity: 'error', 
         summary: 'Error', 
         detail: obtenerMensajeError(err, 'No se pudo crear el pedido') 
       });
+      this.cdr.detectChanges();
     }
   });
 }

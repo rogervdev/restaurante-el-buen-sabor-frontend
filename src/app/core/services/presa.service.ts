@@ -30,10 +30,6 @@ export class PresaService {
     return this.http.put<Presa>(`${this.baseUrl}/${id}`, presa);
   }
 
-  eliminar(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${id}`);
-  }
-
   deshabilitar(id: number): Observable<Presa> {
   return this.http.patch<Presa>(`${this.baseUrl}/${id}/deshabilitar`, {});
 }
