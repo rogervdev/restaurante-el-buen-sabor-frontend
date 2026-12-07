@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
-import { CajeraLayoutComponent } from './layouts/cajera-layout/cajera-layout.component';
-import { PedidosComponent } from './features/cajera/pages/pedidos/pedidos.component';
-import { LoginComponent } from './features/auth/pages/login/login.component';
+import { CajeraLayoutComponent } from './layouts/cajera-layout/cajera-layout';
+import { PedidosComponent } from './features/cajera/pages/pedidos/pedidos';
+import { LoginComponent } from './features/auth/pages/login/login';
 import { authGuard, roleGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
@@ -30,21 +30,21 @@ export const routes: Routes = [
       },
       {
         path: 'admin/catalogo',
-        loadComponent: () => import('./features/admin/pages/admin-catalogo/admin-catalogo.component')
+        loadComponent: () => import('./features/admin/pages/admin-catalogo/admin-catalogo')
           .then(m => m.AdminCatalogoComponent),
         canActivate: [roleGuard],
         data: { roles: ['ADMIN'] }
       },
       {
         path: 'admin/historial',
-        loadComponent: () => import('./features/admin/pages/historial-pedidos/historial-pedidos.component')
+        loadComponent: () => import('./features/admin/pages/historial-pedidos/historial-pedidos')
           .then(m => m.HistorialPedidosComponent),
         canActivate: [roleGuard],
         data: { roles: ['ADMIN', 'CAJERA'] }
       },
       {
         path: 'admin/usuarios',
-        loadComponent: () => import('./features/admin/pages/usuarios/usuarios.component')
+        loadComponent: () => import('./features/admin/pages/usuarios/usuarios')
           .then(m => m.UsuariosComponent),
         canActivate: [roleGuard],
         data: { roles: ['ADMIN'] }

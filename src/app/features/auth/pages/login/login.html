@@ -1,0 +1,139 @@
+<div class="login-page">
+  <section class="brand-panel">
+    <div class="brand-glow brand-glow-a"></div>
+    <div class="brand-glow brand-glow-b"></div>
+
+    <div class="brand-panel-inner">
+      <div class="logo-chip">
+        <img src="images/logo-horizontal.svg" alt="El Buen Sabor" class="brand-logo" />
+      </div>
+
+      <span class="brand-eyebrow">El Buen Sabor · Gestión</span>
+      <h1 class="brand-title">Cada pedido,<br />servido con<br /><span>precisión.</span></h1>
+      <p class="brand-copy">
+        El punto de venta que acompaña a tu equipo durante todo el servicio:
+        pedidos, caja, menú del día e historial en un solo lugar.
+      </p>
+
+      <ul class="feature-list">
+        <li>
+          <span class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 8h12l-1 10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 8Z"></path>
+              <path d="M5 8h14"></path>
+            </svg>
+          </span>
+          <div>
+            <strong>Toma de pedidos ágil</strong>
+            <span>Menú del día y carta con stock en tiempo real.</span>
+          </div>
+        </li>
+        <li>
+          <span class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 3v18h18"></path>
+              <path d="M7 16v-4M12 16V8M17 16v-7"></path>
+            </svg>
+          </span>
+          <div>
+            <strong>Control diario</strong>
+            <span>Ventas, estados y comprobantes al instante.</span>
+          </div>
+        </li>
+        <li>
+          <span class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            </svg>
+          </span>
+          <div>
+            <strong>Equipo sincronizado</strong>
+            <span>Accesos claros para caja y administración.</span>
+          </div>
+        </li>
+      </ul>
+
+      <p class="brand-foot">Cocina peruana · Atención cercana · Desde 2014</p>
+    </div>
+  </section>
+
+  <section class="form-panel">
+    <div class="login-card">
+      <div class="card-head">
+        <span class="eyebrow">Acceso al sistema</span>
+        <h2>Bienvenido de vuelta</h2>
+        <p>Ingresa con tu cuenta de personal autorizado.</p>
+      </div>
+
+      <form (ngSubmit)="ingresar()" class="login-form">
+        <div class="field">
+          <label for="email">Correo electrónico</label>
+          <div class="input-wrap">
+            <span class="input-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                <path d="m22 7-10 6L2 7"></path>
+              </svg>
+            </span>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              [(ngModel)]="email"
+              placeholder="usuario@elbuensabor.com"
+              autocomplete="username"
+              required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="password">Contraseña</label>
+          <div class="input-wrap">
+            <span class="input-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </span>
+            <input
+              id="password"
+              name="password"
+              [type]="mostrarPassword ? 'text' : 'password'"
+              [(ngModel)]="password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              required />
+            <button
+              type="button"
+              class="toggle-password"
+              (click)="mostrarPassword = !mostrarPassword"
+              [attr.aria-label]="mostrarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+              <i class="pi" [class.pi-eye]="!mostrarPassword" [class.pi-eye-slash]="mostrarPassword"></i>
+            </button>
+          </div>
+        </div>
+
+        <div *ngIf="error" class="error-box">
+          <i class="pi pi-exclamation-circle"></i>
+          <span>{{ error }}</span>
+        </div>
+
+        <button type="submit" class="btn-login" [disabled]="cargando || !email || !password">
+          <i class="pi" [class.pi-sign-in]="!cargando" [class.pi-spin]="cargando" [class.pi-spinner]="cargando"></i>
+          <span>{{ cargando ? 'Ingresando...' : 'Ingresar al sistema' }}</span>
+        </button>
+      </form>
+
+      <p class="footer">Acceso exclusivo para personal autorizado</p>
+    </div>
+
+    <p class="legal">© {{ anio }} El Buen Sabor · Sistema de gestión interna</p>
+  </section>
+</div>

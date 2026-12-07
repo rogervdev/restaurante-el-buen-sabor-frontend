@@ -1,0 +1,564 @@
+<p-toast position="top-right"></p-toast>
+<p-confirmdialog></p-confirmdialog>
+
+<div class="container">
+  <header class="header">
+    <div class="header-title">
+      <span class="header-icon"><app-icon name="box" [size]="24"></app-icon></span>
+      <div>
+        <span class="eyebrow">Administración</span>
+        <h1 class="title">Catálogo del restaurante</h1>
+        <p class="subtitle">Gestiona presas, platos, menú del día y precios en un solo lugar.</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- PESTAÑAS PRINCIPALES -->
+  <div class="tabs" role="tablist" aria-label="Secciones del catálogo">
+    <button class="tab" [class.active]="tabActiva === 'presas'" (click)="cambiarTab('presas')">
+      <app-icon name="drumstick" [size]="16"></app-icon><span>Presas</span>
+    </button>
+    <button class="tab" [class.active]="tabActiva === 'menu'" (click)="cambiarTab('menu')">
+      <app-icon name="bowl" [size]="16"></app-icon><span>Platos del Menú</span>
+    </button>
+    <button class="tab" [class.active]="tabActiva === 'carta'" (click)="cambiarTab('carta')">
+      <app-icon name="plate" [size]="16"></app-icon><span>Platos a la Carta</span>
+    </button>
+    <button class="tab" [class.active]="tabActiva === 'configurar'" (click)="cambiarTab('configurar')">
+      <app-icon name="calendar" [size]="16"></app-icon><span>Configurar Menú del Día</span>
+    </button>
+    <button class="tab" [class.active]="tabActiva === 'precios'" (click)="cambiarTab('precios')">
+      <app-icon name="money" [size]="16"></app-icon><span>Precios</span>
+    </button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- TAB: PRESAS -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <div class="tab-content" *ngIf="tabActiva === 'presas'">
+    <div class="actions-bar">
+      <div class="actions-heading">
+        <h2 class="section-title">Gestión de presas</h2>
+        <p class="section-hint">Opciones de proteína disponibles para el menú del día.</p>
+      </div>
+      <div class="toolbar-actions">
+        <div class="toolbar-search">
+          <app-icon name="search" [size]="15"></app-icon>
+          <input type="search" name="busquedaPresa" [(ngModel)]="busquedaPresa" autocomplete="off" placeholder="Buscar presa..." />
+        </div>
+        <button class="btn-primary" (click)="abrirModalPresa()">
+          <app-icon name="plus" [size]="16"></app-icon><span>Nueva presa</span>
+        </button>
+      </div>
+    </div>
+    <div class="table-container">
+      <table class="simple-table">
+        <thead>
+          <tr><th>ID</th><th>Nombre</th><th>Precio adic.</th><th>Estado</th><th>Acciones</th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let presa of presasFiltradas">
+            <td class="id-cell">#{{presa.id}}</td>
+            <td><strong>{{presa.nombre}}</strong></td>
+            <td class="money-cell">S/ {{presa.precioAdicional.toFixed(2)}}</td>
+            <td>
+              <span class="badge" [class.badge-success]="presa.activo" [class.badge-danger]="!presa.activo">
+                {{presa.activo ? 'Activo' : 'Inactivo'}}
+              </span>
+            </td>
+            <td class="actions-cell">
+              <button class="btn-action btn-edit" (click)="abrirModalPresa(presa)">
+                <app-icon name="pencil" [size]="14"></app-icon><span>Editar</span>
+              </button>
+              <button class="btn-action" [class.btn-deactivate]="presa.activo" [class.btn-activate]="!presa.activo" (click)="confirmarDeshabilitarPresa(presa)">
+                <app-icon [name]="presa.activo ? 'ban' : 'check'" [size]="14"></app-icon>
+                <span>{{ presa.activo ? 'Deshabilitar' : 'Activar' }}</span>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="cargando"><td colspan="5" class="empty-row">Cargando presas...</td></tr>
+          <tr *ngIf="!cargando && presasFiltradas.length === 0"><td colspan="5" class="empty-row">{{ busquedaPresa ? 'No se encontraron presas con ese nombre' : 'No hay presas registradas' }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- TAB: PLATOS DEL MENÚ (CON SUB-PESTAÑAS) -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <div class="tab-content" *ngIf="tabActiva === 'menu'">
+
+    <!-- SUB-PESTAÑAS: Entradas | Segundos | Bebidas -->
+    <div class="sub-tabs">
+      <button class="sub-tab" [class.active]="subTabMenu === 'ENTRADA'" (click)="cambiarSubTabMenu('ENTRADA')">
+        <app-icon name="salad" [size]="15"></app-icon> Entradas <span class="count-badge">{{platosPorTipo('ENTRADA').length}}</span>
+      </button>
+      <button class="sub-tab" [class.active]="subTabMenu === 'SEGUNDO'" (click)="cambiarSubTabMenu('SEGUNDO')">
+        <app-icon name="bowl" [size]="15"></app-icon> Segundos <span class="count-badge">{{platosPorTipo('SEGUNDO').length}}</span>
+      </button>
+      <button class="sub-tab" [class.active]="subTabMenu === 'BEBIDA'" (click)="cambiarSubTabMenu('BEBIDA')">
+        <app-icon name="cup" [size]="15"></app-icon> Bebidas <span class="count-badge">{{platosPorTipo('BEBIDA').length}}</span>
+      </button>
+    </div>
+
+    <div class="actions-bar">
+      <div class="actions-heading">
+        <h2 class="section-title">
+          {{ subTabMenu === 'ENTRADA' ? 'Gestión de entradas' : subTabMenu === 'SEGUNDO' ? 'Gestión de segundos' : 'Gestión de bebidas' }}
+        </h2>
+        <p class="section-hint">Platos que se incluyen en el menú del día.</p>
+      </div>
+      <div class="toolbar-actions">
+        <div class="toolbar-search">
+          <app-icon name="search" [size]="15"></app-icon>
+          <input type="search" name="busquedaPlatoMenu" [(ngModel)]="busquedaPlatoMenu" autocomplete="off" placeholder="Buscar plato..." />
+        </div>
+        <button class="btn-primary" (click)="abrirModalPlato()">
+          <app-icon name="plus" [size]="16"></app-icon><span>{{ getEtiquetaNuevo(subTabMenu) }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="simple-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th *ngIf="subTabMenu === 'SEGUNDO'">Cambio presa</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let plato of platosMenuFiltrados()">
+            <td class="id-cell">#{{plato.id}}</td>
+            <td><strong>{{plato.nombre}}</strong></td>
+            <td *ngIf="subTabMenu === 'SEGUNDO'">
+              <span class="inline-status" [class.status-on]="plato.permiteCambioPresa" [class.status-off]="!plato.permiteCambioPresa">
+                <app-icon [name]="plato.permiteCambioPresa ? 'check' : 'x'" [size]="14"></app-icon>
+                {{plato.permiteCambioPresa ? 'Sí' : 'No'}}
+              </span>
+            </td>
+            <td>
+              <span class="badge" [class.badge-success]="plato.activo" [class.badge-danger]="!plato.activo">
+                {{plato.activo ? 'Activo' : 'Inactivo'}}
+              </span>
+            </td>
+            <td class="actions-cell">
+              <button class="btn-action btn-edit" (click)="abrirModalPlato(plato)">
+                <app-icon name="pencil" [size]="14"></app-icon><span>Editar</span>
+              </button>
+              <button class="btn-action" [class.btn-deactivate]="plato.activo" [class.btn-activate]="!plato.activo" (click)="confirmarDeshabilitarPlato(plato)">
+                <app-icon [name]="plato.activo ? 'ban' : 'check'" [size]="14"></app-icon>
+                <span>{{ plato.activo ? 'Deshabilitar' : 'Activar' }}</span>
+              </button>
+            </td>
+          </tr>
+          <tr *ngIf="cargandoPlatos"><td colspan="5" class="empty-row">Cargando platos...</td></tr>
+          <tr *ngIf="!cargandoPlatos && platosMenuFiltrados().length === 0">
+            <td colspan="5" class="empty-row">{{ busquedaPlatoMenu ? 'No se encontraron coincidencias' : 'No hay registros en esta sección' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB: PLATOS A LA CARTA -->
+  <div class="tab-content" *ngIf="tabActiva === 'carta'">
+    <div class="carta-toolbar">
+      <div class="carta-heading">
+        <h2 class="section-title">Platos a la carta</h2>
+        <p class="carta-subtitle">Administra los platos disponibles fuera del menú del día.</p>
+      </div>
+      <div class="toolbar-actions">
+        <div class="toolbar-search">
+          <app-icon name="search" [size]="15"></app-icon>
+          <input
+            type="search"
+            name="busquedaCarta"
+            [(ngModel)]="busquedaCarta"
+            autocomplete="off"
+            placeholder="Buscar por nombre..." />
+        </div>
+        <button type="button" class="btn-primary" (click)="abrirModalPlatoCarta()">
+          <app-icon name="plus" [size]="16"></app-icon>
+          <span>Nuevo plato</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="simple-table carta-table">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Precio</th>
+            <th>Stock</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="cargandoPlatosCarta">
+            <td colspan="5" class="empty-row">
+              <span class="carta-spinner"></span>Cargando platos a la carta...
+            </td>
+          </tr>
+
+          <ng-container *ngIf="!cargandoPlatosCarta">
+            <tr *ngFor="let plato of platosCartaFiltrados">
+              <td><strong>{{ plato.nombre }}</strong></td>
+              <td class="precio-cell">S/ {{ (plato.precio || 0).toFixed(2) }}</td>
+              <td>
+                <span
+                  class="stock-pill"
+                  [class.stock-empty]="plato.stock === 0"
+                  [class.stock-low]="plato.stock > 0 && plato.stock <= 5">
+                  {{ plato.stock === 0 ? 'Agotado' : plato.stock }}
+                </span>
+              </td>
+              <td>
+                <span class="badge" [class.badge-success]="plato.activo" [class.badge-danger]="!plato.activo">
+                  {{ plato.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td class="actions-cell">
+                <button type="button" class="btn-action btn-edit" (click)="abrirModalPlatoCarta(plato)">
+                  <app-icon name="pencil" [size]="14"></app-icon>
+                  <span>Editar</span>
+                </button>
+                <button type="button" class="btn-action btn-delete" (click)="eliminarPlatoCarta(plato)">
+                  <app-icon name="trash" [size]="14"></app-icon>
+                  <span>Eliminar</span>
+                </button>
+              </td>
+            </tr>
+
+            <tr *ngIf="platosCartaFiltrados.length === 0">
+              <td colspan="5" class="empty-row">No se encontraron platos a la carta</td>
+            </tr>
+          </ng-container>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- TAB: CONFIGURAR MENÚ DEL DÍA -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <div class="tab-content" *ngIf="tabActiva === 'configurar'">
+    <div class="configurar-header">
+      <div>
+        <h2 class="section-title"><app-icon name="calendar" [size]="20"></app-icon> Configurar Menú del Día</h2>
+        <p class="configurar-subtitle">Solo aparecen los platos y presas <strong>ACTIVOS</strong> del catálogo.</p>
+      </div>
+      <button class="btn-primary btn-large" (click)="publicarMenuDia()" [disabled]="procesandoConfiguracion || cargandoConfiguracion">
+        <app-icon [name]="procesandoConfiguracion ? 'clock' : 'rocket'" [size]="17"></app-icon>
+        <span>{{procesandoConfiguracion ? 'Publicando...' : 'Publicar Menú de Hoy'}}</span>
+      </button>
+    </div>
+
+    <!-- Indicador de carga -->
+    <div class="loading-config" *ngIf="cargandoConfiguracion">
+      <span class="loading-spinner"></span>
+      <div>
+        <strong>Cargando configuración del menú...</strong>
+        <p>Obteniendo platos, presas y la configuración de hoy.</p>
+      </div>
+    </div>
+
+    <ng-container *ngIf="!cargandoConfiguracion">
+    <!-- Sección: Entradas Activas -->
+    <div class="configurar-section">
+      <h3 class="subsection-title"><app-icon name="salad" [size]="17"></app-icon> Entradas Activas</h3>
+      <div class="platos-config-grid" *ngIf="platosMenuActivosEntradas.length > 0; else sinEntradas">
+        <div *ngFor="let plato of platosMenuActivosEntradas" class="plato-config-item">
+          <label class="plato-config-checkbox">
+            <input type="checkbox" [checked]="isPlatoSeleccionado(plato.id)" (change)="togglePlato(plato.id)">
+            <span class="plato-config-nombre">{{plato.nombre}}</span>
+          </label>
+          <div class="plato-config-stock" *ngIf="isPlatoSeleccionado(plato.id)">
+            <label>Stock:</label>
+            <input type="number" [(ngModel)]="platosStockMap[plato.id]" min="0" class="stock-input">
+          </div>
+        </div>
+      </div>
+      <ng-template #sinEntradas>
+        <div class="empty-helper">No hay entradas activas. Actívalas en la pestaña "Platos del Menú".</div>
+      </ng-template>
+    </div>
+
+    <!-- Sección: Segundos Activos -->
+    <div class="configurar-section">
+      <h3 class="subsection-title"><app-icon name="bowl" [size]="17"></app-icon> Segundos Activos</h3>
+      <div class="platos-config-grid" *ngIf="platosMenuActivosSegundos.length > 0; else sinSegundos">
+        <div *ngFor="let plato of platosMenuActivosSegundos" class="plato-config-item">
+          <label class="plato-config-checkbox">
+            <input type="checkbox" [checked]="isPlatoSeleccionado(plato.id)" (change)="togglePlato(plato.id)">
+            <span class="plato-config-nombre">{{plato.nombre}}</span>
+            <span class="tag-presa" *ngIf="plato.permiteCambioPresa"><app-icon name="drumstick" [size]="13"></app-icon> Permite cambio</span>
+          </label>
+          <div class="plato-config-stock" *ngIf="isPlatoSeleccionado(plato.id)">
+            <label>Stock:</label>
+            <input type="number" [(ngModel)]="platosStockMap[plato.id]" min="0" class="stock-input">
+          </div>
+        </div>
+      </div>
+      <ng-template #sinSegundos>
+        <div class="empty-helper">No hay segundos activos.</div>
+      </ng-template>
+    </div>
+
+    <!-- Sección: Bebidas Activas -->
+    <div class="configurar-section">
+      <h3 class="subsection-title"><app-icon name="cup" [size]="17"></app-icon> Bebidas Activas</h3>
+      <div class="platos-config-grid" *ngIf="platosMenuActivosBebidas.length > 0; else sinBebidas">
+        <div *ngFor="let plato of platosMenuActivosBebidas" class="plato-config-item">
+          <label class="plato-config-checkbox">
+            <input type="checkbox" [checked]="isPlatoSeleccionado(plato.id)" (change)="togglePlato(plato.id)">
+            <span class="plato-config-nombre">{{plato.nombre}}</span>
+          </label>
+          <div class="plato-config-stock" *ngIf="isPlatoSeleccionado(plato.id)">
+            <label>Stock:</label>
+            <input type="number" [(ngModel)]="platosStockMap[plato.id]" min="0" class="stock-input">
+          </div>
+        </div>
+      </div>
+      <ng-template #sinBebidas>
+        <div class="empty-helper">No hay bebidas activas.</div>
+      </ng-template>
+    </div>
+
+    <!-- Sección: Presas Activas -->
+    <div class="configurar-section">
+      <h3 class="subsection-title"><app-icon name="drumstick" [size]="17"></app-icon> Presas Activas</h3>
+      <div class="presas-config-grid" *ngIf="presasActivas.length > 0; else sinPresas">
+        <div *ngFor="let presa of presasActivas" class="presa-config-item">
+          <label class="presa-config-checkbox">
+            <input type="checkbox" [checked]="isPresaDiaSeleccionada(presa.id)" (change)="togglePresaDia(presa.id)">
+            <span class="presa-config-nombre">{{presa.nombre}}</span>
+            <span class="presa-config-precio">+ S/ {{presa.precioAdicional.toFixed(2)}}</span>
+          </label>
+          <div class="presa-config-stock" *ngIf="isPresaDiaSeleccionada(presa.id)">
+            <label>Stock:</label>
+            <input type="number" [(ngModel)]="presasStockMap[presa.id]" min="0" class="stock-input">
+          </div>
+        </div>
+      </div>
+      <ng-template #sinPresas>
+        <div class="empty-helper">No hay presas activas.</div>
+      </ng-template>
+    </div>
+
+    <!-- Resumen -->
+    <div class="resumen-config" *ngIf="platosSeleccionadosIds.length > 0 || presasDiaSeleccionadasIds.length > 0">
+      <h3 class="resumen-title"><app-icon name="chart" [size]="18"></app-icon> Resumen de la Configuración</h3>
+      <div class="resumen-stats">
+        <div class="stat-card">
+          <span class="stat-number">{{platosSeleccionadosIds.length}}</span>
+          <span class="stat-label">Platos</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-number">{{presasDiaSeleccionadasIds.length}}</span>
+          <span class="stat-label">Presas</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-number">{{totalStockPlatos}}</span>
+          <span class="stat-label">Porciones Totales</span>
+        </div>
+      </div>
+    </div>
+    </ng-container>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!-- TAB: PRECIOS / CONFIGURACIÓN -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <div class="tab-content" *ngIf="tabActiva === 'precios'">
+    <div class="precios-card">
+      <div class="precios-header">
+        <div>
+          <h2 class="section-title">Configuración de Precios</h2>
+          <p class="configurar-subtitle">Estos precios se aplican a los nuevos pedidos.</p>
+        </div>
+      </div>
+
+      <div class="loading-config" *ngIf="cargandoPrecios">
+        <span class="loading-spinner"></span>
+        <div>
+          <strong>Cargando precios...</strong>
+          <p>Obteniendo la configuración actual del restaurante.</p>
+        </div>
+      </div>
+
+      <form *ngIf="!cargandoPrecios" autocomplete="off" (ngSubmit)="guardarPrecios()">
+        <div class="precios-grid">
+          <div class="form-group">
+            <label class="form-label">Precio Menú Completo (S/) *</label>
+            <input type="number" name="precioMenu" [(ngModel)]="configuracionForm.precioMenu" class="form-input" min="0" step="0.01" placeholder="0.00" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Precio Menú sin Entrada (S/) *</label>
+            <input type="number" name="precioMenuSinEntrada" [(ngModel)]="configuracionForm.precioMenuSinEntrada" class="form-input" min="0" step="0.01" placeholder="0.00" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Costo de Taper / Descartable (S/) *</label>
+            <input type="number" name="costoDescartable" [(ngModel)]="configuracionForm.costoDescartable" class="form-input" min="0" step="0.01" placeholder="0.00" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Costo de Delivery (S/) *</label>
+            <input type="number" name="costoDelivery" [(ngModel)]="configuracionForm.costoDelivery" class="form-input" min="0" step="0.01" placeholder="0.00" />
+          </div>
+        </div>
+
+        <div class="dialog-footer">
+          <button type="submit" class="btn-primary" [disabled]="guardandoPrecios">
+            {{ guardandoPrecios ? 'Guardando...' : 'Guardar precios' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Presa -->
+<p-dialog [(visible)]="modalPresaVisible" [header]="presaSeleccionada ? 'Editar presa' : 'Nueva presa'" [modal]="true" [style]="{ width: '450px' }" [draggable]="false" [resizable]="false">
+  <div class="form-group">
+    <label class="form-label">Nombre de la presa *</label>
+    <input type="text" name="nombre" [(ngModel)]="presaForm.nombre" class="form-input" placeholder="Ej: Seco de pollo" />
+  </div>
+  <div class="form-group">
+    <label class="form-label">Precio adicional (S/) *</label>
+    <input type="number" name="precioAdicional" [(ngModel)]="presaForm.precioAdicional" class="form-input" min="0" step="0.01" placeholder="0.00" />
+  </div>
+  <div class="dialog-footer">
+    <button class="btn-secondary" (click)="modalPresaVisible = false">Cancelar</button>
+    <button class="btn-primary" (click)="guardarPresa()" [disabled]="!presaForm.nombre">{{presaSeleccionada ? 'Actualizar' : 'Crear'}}</button>
+  </div>
+</p-dialog>
+
+<!-- MODAL: Plato del Menú (con tipo automático) -->
+<p-dialog [(visible)]="modalPlatoVisible" [header]="platoSeleccionado ? 'Editar ' + getNombreTipo(platoForm.tipoMenu) : getEtiquetaNuevo(subTabMenu)" [modal]="true" [style]="{ width: '500px' }" [draggable]="false" [resizable]="false">
+  <div class="form-group">
+    <label class="form-label">Nombre del plato *</label>
+    <input type="text" name="nombre" [(ngModel)]="platoForm.nombre" class="form-input" placeholder="Ej: Frejoles" />
+  </div>
+
+  <!-- Si es NUEVO plato: el tipo se fija según la sub-pestaña (solo informativo) -->
+  <div class="form-group" *ngIf="!platoSeleccionado">
+    <label class="form-label">Tipo de plato</label>
+    <div class="tipo-readonly">
+      <span class="badge badge-info">{{getNombreTipo(subTabMenu)}}</span>
+      <span class="hint-text">Se asignará automáticamente según la pestaña activa.</span>
+    </div>
+  </div>
+
+  <!-- Si es EDICIÓN: el tipo se puede cambiar -->
+  <div class="form-group" *ngIf="platoSeleccionado">
+    <label class="form-label">Tipo de plato *</label>
+    <select name="tipoMenu" [(ngModel)]="platoForm.tipoMenu" class="form-input">
+      <option value="ENTRADA">Entrada</option>
+      <option value="SEGUNDO">Segundo</option>
+      <option value="BEBIDA">Bebida</option>
+    </select>
+  </div>
+
+  <!-- Checkbox de cambio de presa (solo si es SEGUNDO) -->
+  <div class="form-group checkbox-group" *ngIf="platoForm.tipoMenu === 'SEGUNDO'">
+    <label class="checkbox-label">
+      <input type="checkbox" name="permiteCambioPresa" [(ngModel)]="platoForm.permiteCambioPresa" />
+      <span>¿Permite cambio de presa?</span>
+    </label>
+  </div>
+
+  <!-- Selector de presas (solo si es SEGUNDO y permite cambio) -->
+  <div class="form-group" *ngIf="platoForm.tipoMenu === 'SEGUNDO' && platoForm.permiteCambioPresa">
+    <label class="form-label">Selecciona las presas disponibles:</label>
+    <p class="helper-text"><app-icon name="lightbulb" [size]="14"></app-icon> La primera presa que marques será la opción por defecto.</p>
+    <div class="presas-list">
+      <label *ngFor="let presa of presasActivas" class="presa-checkbox">
+        <input type="checkbox" [checked]="isPresaSelected(presa.id)" (change)="togglePresa(presa.id)">
+        <span>{{presa.nombre}}</span>
+        <span class="precio-tag">+ S/ {{presa.precioAdicional.toFixed(2)}}</span>
+      </label>
+      <div *ngIf="presasActivas.length === 0" class="empty-helper">No hay presas activas disponibles.</div>
+    </div>
+  </div>
+
+  <div class="dialog-footer">
+    <button class="btn-secondary" (click)="modalPlatoVisible = false">Cancelar</button>
+    <button class="btn-primary" (click)="guardarPlato()" [disabled]="!platoForm.nombre">
+      {{platoSeleccionado ? 'Actualizar' : 'Crear'}}
+    </button>
+  </div>
+</p-dialog>
+
+<!-- MODAL: Plato a la Carta -->
+<p-dialog
+  [(visible)]="modalPlatoCartaVisible"
+  [header]="platoCartaSeleccionado ? 'Editar plato a la carta' : 'Nuevo plato a la carta'"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  position="center"
+  [style]="{ width: '620px', maxWidth: '95vw' }">
+  <form autocomplete="off" (ngSubmit)="guardarPlatoCarta()" class="carta-form">
+    <div class="carta-form-grid">
+      <div class="form-group carta-field-full">
+        <label class="form-label">Nombre *</label>
+        <input
+          type="text"
+          name="nombreCarta"
+          [(ngModel)]="platoCartaForm.nombre"
+          class="form-input"
+          autocomplete="off"
+          placeholder="Ej: Lomo saltado" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Precio (S/) *</label>
+        <input
+          type="number"
+          name="precioCarta"
+          [(ngModel)]="platoCartaForm.precio"
+          class="form-input"
+          min="0.01"
+          step="0.01"
+          placeholder="0.00" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Stock *</label>
+        <input
+          type="number"
+          name="stockCarta"
+          [(ngModel)]="platoCartaForm.stock"
+          class="form-input"
+          min="0"
+          step="1"
+          placeholder="0" />
+      </div>
+
+      <div class="form-group carta-field-full">
+        <label class="switch-label">
+          <span>
+            <strong>Activo</strong>
+            <small>Visible para la toma de pedidos</small>
+          </span>
+          <span class="switch">
+            <input type="checkbox" name="activoCarta" [(ngModel)]="platoCartaForm.activo" />
+            <span class="switch-slider"></span>
+          </span>
+        </label>
+      </div>
+    </div>
+
+    <div class="dialog-footer">
+      <button type="button" class="btn-secondary" (click)="modalPlatoCartaVisible = false">Cancelar</button>
+      <button type="submit" class="btn-primary" [disabled]="guardandoPlatoCarta">
+        {{ guardandoPlatoCarta ? 'Guardando...' : (platoCartaSeleccionado ? 'Actualizar' : 'Crear plato') }}
+      </button>
+    </div>
+  </form>
+</p-dialog>

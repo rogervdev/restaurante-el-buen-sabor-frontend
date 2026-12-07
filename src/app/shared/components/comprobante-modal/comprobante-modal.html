@@ -1,0 +1,111 @@
+<div class="comprobante-overlay" role="dialog" aria-modal="true" (click)="cerrarModal()">
+  <div class="comprobante-wrapper" (click)="$event.stopPropagation()">
+    <div class="preview-bar no-print">
+      <span class="preview-badge">Vista previa</span>
+      <span class="preview-hint">Tal como se imprimirá en el ticket</span>
+    </div>
+    <div class="ticket" id="ticket-print">
+      <img src="images/logo-horizontal.svg" alt="El Buen Sabor" class="ticket-logo" />
+      <div class="ticket-company">EL BUEN SABOR S.A.C.</div>
+      <div class="ticket-center">R.U.C.: 20123456789</div>
+      <div class="ticket-center">Av. Universitaria 1234, Lima - Perú</div>
+      <div class="ticket-center">Tel: (01) 555-1234</div>
+      <div class="ticket-center">ventas@elbuensabor.com</div>
+
+      <div class="ticket-dashes">- - - - - - - - - - - - - - - -</div>
+      <div class="ticket-type">{{ tituloComprobante }}</div>
+      <div class="ticket-serie">{{ serie }}</div>
+      <div class="ticket-dashes">- - - - - - - - - - - - - - - -</div>
+
+      <div class="ticket-row ticket-meta">
+        <span>Fecha: {{ fecha }}</span>
+        <span>Hora: {{ hora }}</span>
+      </div>
+
+      <div class="ticket-client">
+        <div><strong>CLIENTE:</strong> {{ clienteNombre }}</div>
+        <div *ngIf="clienteDocumento">
+          <strong>{{ esFactura ? 'R.U.C.:' : 'DNI:' }}</strong> {{ clienteDocumento }}
+        </div>
+      </div>
+
+      <div class="ticket-dashes">- - - - - - - - - - - - - - - -</div>
+
+      <table class="ticket-table">
+        <thead>
+          <tr>
+            <th>Descripción</th>
+            <th>Cant</th>
+            <th>P. Unit.</th>
+            <th>P. Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngIf="esPorConsumo; else detallado">
+            <tr>
+              <td>Por consumo</td>
+              <td class="num">1.00</td>
+              <td class="num">S/ {{ total.toFixed(2) }}</td>
+              <td class="num">S/ {{ total.toFixed(2) }}</td>
+            </tr>
+          </ng-container>
+
+          <ng-template #detallado>
+            <tr *ngFor="let detalle of detalles">
+              <td>{{ descripcion(detalle) }}</td>
+              <td class="num">{{ (detalle.cantidad || 0).toFixed(2) }}</td>
+              <td class="num">S/ {{ (detalle.precioUnitario || 0).toFixed(2) }}</td>
+              <td class="num">S/ {{ ((detalle.precioUnitario || 0) * (detalle.cantidad || 0)).toFixed(2) }}</td>
+            </tr>
+            <tr *ngIf="(pedido?.costoDescartable || 0) > 0">
+              <td>Envase descartable</td>
+              <td class="num">1.00</td>
+              <td class="num">S/ {{ (pedido?.costoDescartable || 0).toFixed(2) }}</td>
+              <td class="num">S/ {{ (pedido?.costoDescartable || 0).toFixed(2) }}</td>
+            </tr>
+            <tr *ngIf="(pedido?.costoDelivery || 0) > 0">
+              <td>Delivery</td>
+              <td class="num">1.00</td>
+              <td class="num">S/ {{ (pedido?.costoDelivery || 0).toFixed(2) }}</td>
+              <td class="num">S/ {{ (pedido?.costoDelivery || 0).toFixed(2) }}</td>
+            </tr>
+          </ng-template>
+        </tbody>
+      </table>
+
+      <div class="ticket-dashes">- - - - - - - - - - - - - - - -</div>
+
+      <div class="ticket-total-row">
+        <span>OP. GRAVADA:</span>
+        <span>S/ {{ opGravada.toFixed(2) }}</span>
+      </div>
+      <div class="ticket-total-row">
+        <span>IGV (18%):</span>
+        <span>S/ {{ igv.toFixed(2) }}</span>
+      </div>
+      <div class="ticket-total-row ticket-total-final">
+        <span>TOTAL:</span>
+        <span>S/ {{ total.toFixed(2) }}</span>
+      </div>
+
+      <div class="ticket-solid-line"></div>
+      <div class="ticket-amount-words">Son: {{ montoEnLetras }}</div>
+      <div class="ticket-solid-line"></div>
+
+      <div class="ticket-hash">HASH: {{ hashSimulado }}</div>
+      <div class="ticket-footer">
+        Representación impresa de la {{ esFactura ? 'factura' : 'boleta' }} electrónica
+      </div>
+      <div class="ticket-thanks">¡Gracias por su compra!</div>
+    </div>
+
+    <div class="ticket-actions no-print">
+      <button type="button" class="btn-print" (click)="imprimir()">
+        Imprimir / Guardar PDF
+      </button>
+      <button type="button" class="btn-close" (click)="cerrarModal()">
+        Cerrar
+      </button>
+    </div>
+  </div>
+</div>

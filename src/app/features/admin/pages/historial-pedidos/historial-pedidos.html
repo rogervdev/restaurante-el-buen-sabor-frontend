@@ -1,0 +1,200 @@
+<p-toast position="top-right"></p-toast>
+<p-confirmdialog></p-confirmdialog>
+
+<div class="container">
+  <header class="header">
+    <div class="header-heading">
+      <span class="eyebrow">Operación del día</span>
+      <h1 class="title">Historial de pedidos</h1>
+      <p class="subtitle">{{fechaHoy}}</p>
+    </div>
+    <button class="btn-refresh" (click)="cargarPedidos()">
+      <app-icon name="refresh" [size]="16"></app-icon> Actualizar
+    </button>
+  </header>
+
+  <!-- Resumen del día -->
+  <div class="resumen-cards">
+    <div class="resumen-card kpi-accent">
+      <span class="kpi-icon"><app-icon name="money" [size]="20"></app-icon></span>
+      <div class="kpi-body">
+        <span class="resumen-label">Ventas del día</span>
+        <span class="resumen-numero">{{totalVentas | currency:'S/ ':'symbol':'1.2-2'}}</span>
+      </div>
+    </div>
+    <div class="resumen-card">
+      <span class="kpi-icon kpi-neutral"><app-icon name="clipboard" [size]="20"></app-icon></span>
+      <div class="kpi-body">
+        <span class="resumen-label">Pedidos totales</span>
+        <span class="resumen-numero">{{pedidos.length}}</span>
+      </div>
+    </div>
+    <div class="resumen-card">
+      <span class="kpi-icon kpi-warning"><app-icon name="clock" [size]="20"></app-icon></span>
+      <div class="kpi-body">
+        <span class="resumen-label">Pendientes / en cocina</span>
+        <span class="resumen-numero">{{pedidosEnProceso}}</span>
+      </div>
+    </div>
+    <div class="resumen-card">
+      <span class="kpi-icon kpi-success"><app-icon name="check" [size]="20"></app-icon></span>
+      <div class="kpi-body">
+        <span class="resumen-label">Entregados</span>
+        <span class="resumen-numero">{{pedidosEntregados}}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtros por estado -->
+  <div class="filtros">
+    <button
+      *ngFor="let estado of estados"
+      class="filtro-btn"
+      [class.active]="filtroEstado === estado"
+      (click)="aplicarFiltro(estado)">
+      <span>{{ etiquetaEstado(estado) }}</span>
+      <span class="filtro-count">{{ contarEstado(estado) }}</span>
+    </button>
+  </div>
+
+  <!-- Tabla de pedidos -->
+  <div class="table-container">
+    <table class="simple-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Hora</th>
+          <th>Cliente</th>
+          <th>Items</th>
+          <th>Total</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let pedido of pedidosFiltrados">
+          <td><strong>#{{pedido.id}}</strong></td>
+          <td>{{pedido.fechaHora | date:'HH:mm'}}</td>
+          <td>
+            <div class="cliente-info">
+              <div class="cliente-nombre">{{pedido.clienteNombre || 'Cliente general'}}</div>
+              <div class="cliente-telefono">{{pedido.clienteTelefono || 'Sin teléfono'}}</div>
+              <div class="cliente-tipo">{{pedido.tipo}} · {{pedido.tipoVenta}}</div>
+            </div>
+          </td>
+          <td>{{pedido.detalles.length}}</td>
+          <td class="total-cell">S/ {{pedido.total.toFixed(2)}}</td>
+          <td>
+            <span class="badge" [class]="getEstadoClass(pedido.estado)">
+              {{pedido.estado}}
+            </span>
+          </td>
+          <td class="actions-cell">
+            <button class="btn-action btn-receipt" (click)="verComprobante(pedido)">
+              <app-icon name="clipboard" [size]="14"></app-icon> Comprobante
+            </button>
+            <button class="btn-action btn-view" (click)="verDetalle(pedido)">
+              <app-icon name="eye" [size]="14"></app-icon> Ver
+            </button>
+            <button
+              *ngIf="pedido.estado !== 'ANULADO' && pedido.estado !== 'ENTREGADO'"
+              class="btn-action btn-next"
+              (click)="avanzarEstado(pedido)">
+              <app-icon name="arrow-right" [size]="14"></app-icon> {{getSiguienteEstado(pedido.estado)}}
+            </button>
+            <button
+              *ngIf="auth.isAdmin() && pedido.estado !== 'ANULADO' && pedido.estado !== 'ENTREGADO'"
+              class="btn-action btn-cancel"
+              (click)="confirmarAnular(pedido)">
+              <app-icon name="x" [size]="14"></app-icon> Anular
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="pedidosFiltrados.length === 0">
+          <td colspan="7" class="empty-row">No hay pedidos para mostrar</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal de Detalle del Pedido -->
+<p-dialog
+  [(visible)]="modalDetalleVisible"
+  header="Detalle del Pedido"
+  [modal]="true"
+  [style]="{ width: '600px' }"
+  [draggable]="false"
+  [resizable]="false">
+
+  <div *ngIf="pedidoSeleccionado" class="detalle-container">
+    <div class="detalle-header">
+      <div class="detalle-info">
+        <h3><app-icon name="clipboard" [size]="18"></app-icon> Pedido #{{pedidoSeleccionado.id}}</h3>
+        <p>
+          {{pedidoSeleccionado.clienteNombre || 'Cliente general'}}
+          <span *ngIf="pedidoSeleccionado.clienteTelefono"> · {{pedidoSeleccionado.clienteTelefono}}</span>
+          · {{pedidoSeleccionado.tipo}} · {{pedidoSeleccionado.tipoVenta}}
+        </p>
+      </div>
+      <span class="badge" [class]="getEstadoClass(pedidoSeleccionado.estado)">
+        {{pedidoSeleccionado.estado}}
+      </span>
+    </div>
+
+    <div class="detalle-items">
+      <div *ngFor="let detalle of pedidoSeleccionado.detalles" class="detalle-item">
+        <div class="detalle-item-info">
+          <div class="detalle-item-nombre">
+            {{detalle.nombrePlatoCarta || detalle.nombreSegundo}}
+          </div>
+          <div class="detalle-item-extras" *ngIf="detalle.nombreEntrada || detalle.nombreBebida || detalle.nombrePresa">
+            <span *ngIf="detalle.nombreEntrada">+ {{detalle.nombreEntrada}}</span>
+            <span *ngIf="detalle.nombreBebida">+ {{detalle.nombreBebida}}</span>
+            <span *ngIf="detalle.nombrePresa" class="presa-tag">Con {{detalle.nombrePresa}}</span>
+          </div>
+          <div class="detalle-item-observacion" *ngIf="detalle.observacion">
+            "{{detalle.observacion}}"
+          </div>
+        </div>
+        <div class="detalle-item-right">
+          <span class="detalle-item-cantidad">x{{detalle.cantidad}}</span>
+          <span class="detalle-item-precio">S/ {{(detalle.precioUnitario * detalle.cantidad).toFixed(2)}}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="detalle-total">
+      <div class="total-row">
+        <span>Subtotal</span>
+        <span>S/ {{(pedidoSeleccionado.total - (pedidoSeleccionado.costoDescartable || 0) - (pedidoSeleccionado.costoDelivery || 0)).toFixed(2)}}</span>
+      </div>
+      <div class="total-row" *ngIf="pedidoSeleccionado.costoDescartable && pedidoSeleccionado.costoDescartable > 0">
+        <span>Descartable</span>
+        <span>S/ {{pedidoSeleccionado.costoDescartable.toFixed(2)}}</span>
+      </div>
+      <div class="total-row" *ngIf="pedidoSeleccionado.costoDelivery && pedidoSeleccionado.costoDelivery > 0">
+        <span>Delivery</span>
+        <span>S/ {{pedidoSeleccionado.costoDelivery.toFixed(2)}}</span>
+      </div>
+      <div class="total-row final">
+        <span>TOTAL</span>
+        <span>S/ {{pedidoSeleccionado.total.toFixed(2)}}</span>
+      </div>
+      <div class="total-row" *ngIf="pedidoSeleccionado.metodoPago === 'EFECTIVO'">
+        <span>Pagó con</span>
+        <span>S/ {{pedidoSeleccionado.montoRecibido?.toFixed(2)}}</span>
+      </div>
+      <div class="total-row" *ngIf="pedidoSeleccionado.metodoPago === 'EFECTIVO'">
+        <span>Vuelto</span>
+        <span>S/ {{pedidoSeleccionado.vuelto?.toFixed(2)}}</span>
+      </div>
+    </div>
+  </div>
+</p-dialog>
+
+<app-comprobante-modal
+  *ngIf="modalComprobanteVisible && pedidoComprobante"
+  [pedido]="pedidoComprobante"
+  (cerrar)="modalComprobanteVisible = false">
+</app-comprobante-modal>

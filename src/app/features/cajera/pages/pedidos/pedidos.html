@@ -1,0 +1,385 @@
+<p-toast position="top-right"></p-toast>
+
+<div class="container">
+  <!-- Header con banner de precios -->
+  <header class="header">
+    <div class="header-top">
+      <div class="heading">
+        <span class="eyebrow">Punto de venta</span>
+        <h1 class="title">Tomar pedido</h1>
+        <p class="subtitle">{{modoVenta === 'MENU' ? 'Arma el menú del día en segundos' : 'Selecciona platos directo de la carta'}}</p>
+      </div>
+
+      <!-- Toggle Menú / Carta -->
+      <div class="modo-toggle" role="tablist" aria-label="Tipo de venta">
+        <button class="toggle-btn" [class.active]="modoVenta === 'MENU'" (click)="cambiarModo('MENU')" role="tab">
+          <app-icon name="utensils" [size]="16"></app-icon> Menú del día
+        </button>
+        <button class="toggle-btn" [class.active]="modoVenta === 'CARTA'" (click)="cambiarModo('CARTA')" role="tab">
+          <app-icon name="bowl" [size]="16"></app-icon> A la carta
+        </button>
+      </div>
+    </div>
+
+    <!-- Banner de precios (siempre visible) -->
+    <div class="price-banner">
+      <div class="price-item">
+        <span class="price-label">Menú</span>
+        <span class="price-value">S/ {{ config?.precioMenu ?? 0 }}</span>
+      </div>
+      <div class="price-divider"></div>
+      <div class="price-item">
+        <span class="price-label">Sin entrada</span>
+        <span class="price-value">S/ {{ config?.precioMenuSinEntrada ?? config?.precioMenu ?? 0 }}</span>
+      </div>
+      <div class="price-divider"></div>
+      <div class="price-item">
+        <span class="price-label">Taper</span>
+        <span class="price-value">S/ {{ config?.costoDescartable ?? 0 }}</span>
+      </div>
+      <div class="price-divider"></div>
+      <div class="price-item">
+        <span class="price-label">Delivery</span>
+        <span class="price-value">S/ {{ config?.costoDelivery ?? 0 }}</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- COLUMNA IZQUIERDA: MENÚ / CARTA -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="menu-column">
+
+      <!-- 1. ENTRADAS (SOLO MENÚ) -->
+      <section class="section" *ngIf="modoVenta === 'MENU'">
+        <h2 class="section-title"><app-icon name="salad" [size]="18"></app-icon> Entradas <span class="section-optional">(opcional)</span></h2>
+        <div class="platos-grid">
+          <div *ngFor="let plato of menuDelDia?.entradas"
+               class="plato-card" [class.selected]="entradaSeleccionada?.id === plato.id"
+               [class.sin-stock]="plato.stock <= 0" (click)="plato.stock > 0 && seleccionarEntrada(plato)">
+            <div class="plato-nombre" [class.tachado]="plato.stock <= 0">{{plato.nombre}}</div>
+            <div class="plato-stock" [class.low]="plato.stock <= 5" [class.agotado]="plato.stock <= 0">
+              {{plato.stock <= 0 ? 'Agotado' : plato.stock + ' disp.'}}
+            </div>
+          </div>
+          <div *ngIf="!menuDelDia?.entradas?.length" class="empty-state">No hay entradas disponibles</div>
+        </div>
+      </section>
+
+      <!-- 2. SEGUNDOS (SOLO MENÚ) -->
+      <section class="section" *ngIf="modoVenta === 'MENU'">
+        <h2 class="section-title"><app-icon name="bowl" [size]="18"></app-icon> Segundos</h2>
+        <div class="segundos-layout">
+          <div class="segundos-platos">
+            <div class="segundos-column-header">Platos base</div>
+            <div class="platos-base-grid">
+              <div *ngFor="let plato of menuDelDia?.segundos"
+                   class="plato-base-card" [class.selected]="segundoSeleccionado?.id === plato.id"
+                   [class.sin-stock]="plato.stock <= 0" (click)="plato.stock > 0 && seleccionarSegundo(plato)">
+                <div class="plato-base-nombre" [class.tachado]="plato.stock <= 0">{{plato.nombre}}</div>
+                <div class="plato-base-stock" [class.low]="plato.stock <= 5" [class.agotado]="plato.stock <= 0">
+                  {{plato.stock <= 0 ? 'Agotado' : plato.stock + ' disp.'}}
+                </div>
+              </div>
+              <div *ngIf="!menuDelDia?.segundos?.length" class="empty-state">No hay segundos disponibles</div>
+            </div>
+          </div>
+          <div class="segundos-divider"></div>
+          <div class="segundos-presas">
+            <div class="segundos-column-header">Presas disponibles</div>
+            <div *ngIf="!segundoSeleccionado" class="presas-empty">Selecciona un plato base</div>
+            <div *ngIf="segundoSeleccionado" class="presas-grid">
+              <button *ngFor="let presa of segundoSeleccionado.presasDisponibles"
+                      class="presa-card" [class.selected]="presaSeleccionada?.id === presa.id"
+                      (click)="seleccionarPresa(presa)">
+                <div class="presa-nombre">{{presa.nombre}}</div>
+                <div class="presa-stock" [class.low]="(presa.stock || 0) <= 5">{{presa.stock || 0}} disp.</div>
+              </button>
+              <div *ngIf="!segundoSeleccionado.presasDisponibles?.length" class="presas-empty">No hay presas para este plato</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. PLATOS A LA CARTA (SOLO CARTA) -->
+      <section class="section" *ngIf="modoVenta === 'CARTA'">
+        <h2 class="section-title"><app-icon name="plate" [size]="18"></app-icon> Platos Principales</h2>
+        <div class="platos-grid">
+          <div *ngFor="let plato of platosCarta"
+               class="plato-card"
+               [class.selected]="platoCartaSeleccionado?.id === plato.id"
+               [class.sin-stock]="plato.stock <= 0"
+               (click)="plato.stock > 0 && seleccionarPlatoCarta(plato)">
+            <div class="plato-nombre" [class.tachado]="plato.stock <= 0">{{plato.nombre}}</div>
+            <div class="plato-precio" style="color: #16a34a; font-weight: 700; font-size: 1.1rem; margin: 0.25rem 0;">
+              S/ {{plato.precio.toFixed(2)}}
+            </div>
+            <div class="plato-stock" [class.low]="plato.stock <= 5" [class.agotado]="plato.stock <= 0">
+              {{plato.stock <= 0 ? 'Agotado' : plato.stock + ' disp.'}}
+            </div>
+          </div>
+          <div *ngIf="!platosCarta.length" class="empty-state">No hay platos a la carta disponibles</div>
+        </div>
+      </section>
+
+      <!-- 4. BEBIDAS (VISIBLE EN AMBOS MODOS) -->
+      <section class="section">
+        <h2 class="section-title"><app-icon name="cup" [size]="18"></app-icon> Bebidas</h2>
+        <div class="platos-grid">
+          <div *ngFor="let plato of menuDelDia?.bebidas"
+               class="plato-card" [class.selected]="bebidaSeleccionada?.id === plato.id"
+               [class.sin-stock]="plato.stock <= 0" (click)="plato.stock > 0 && seleccionarBebida(plato)">
+            <div class="plato-nombre" [class.tachado]="plato.stock <= 0">{{plato.nombre}}</div>
+            <div class="plato-stock" [class.low]="plato.stock <= 5" [class.agotado]="plato.stock <= 0">
+              {{plato.stock <= 0 ? 'Agotado' : plato.stock + ' disp.'}}
+            </div>
+          </div>
+          <div *ngIf="!menuDelDia?.bebidas?.length" class="empty-state">No hay bebidas disponibles</div>
+        </div>
+      </section>
+
+      <!-- 5. CONTROLES GLOBALES -->
+      <section class="section controles-globales">
+        <div class="controles-card">
+          <h3 class="controles-title"><app-icon name="sliders" [size]="18"></app-icon> Finalizar selección</h3>
+
+          <div class="resumen-seleccion">
+            <div class="resumen-item" *ngIf="modoVenta === 'MENU'">
+              <span class="resumen-label"><app-icon name="salad" [size]="14"></app-icon> Entrada:</span>
+              <span class="resumen-valor">{{entradaSeleccionada?.nombre || 'Sin entrada'}}</span>
+            </div>
+
+            <div class="resumen-item" [class.incompleto]="modoVenta === 'MENU' ? !segundoSeleccionado : !platoCartaSeleccionado">
+              <span class="resumen-label">
+                <app-icon [name]="modoVenta === 'MENU' ? 'bowl' : 'plate'" [size]="14"></app-icon>
+                {{modoVenta === 'MENU' ? 'Segundo:' : 'Plato:'}}
+              </span>
+              <span class="resumen-valor">{{(modoVenta === 'MENU' ? segundoSeleccionado?.nombre : platoCartaSeleccionado?.nombre) || '—'}}</span>
+            </div>
+
+            <div class="resumen-item" *ngIf="modoVenta === 'MENU'" [class.incompleto]="requierePresa() && !presaSeleccionada">
+              <span class="resumen-label"><app-icon name="drumstick" [size]="14"></app-icon> Presa:</span>
+              <span class="resumen-valor">{{presaSeleccionada?.nombre || (requierePresa() ? '—' : 'No aplica')}}</span>
+            </div>
+
+            <div class="resumen-item" [class.incompleto]="!bebidaSeleccionada">
+              <span class="resumen-label"><app-icon name="cup" [size]="14"></app-icon> Bebida:</span>
+              <span class="resumen-valor">{{bebidaSeleccionada?.nombre || '—'}}</span>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <label class="control-label"><app-icon name="note" [size]="15"></app-icon> Observación <span class="optional">(opcional)</span></label>
+            <input type="text" [(ngModel)]="observacionTemporal" class="control-input" placeholder="Ej: Sin ají, sin cebolla..." />
+          </div>
+
+          <div class="control-row">
+            <label class="control-label"><app-icon name="hash" [size]="15"></app-icon> Cantidad</label>
+            <div class="cantidad-control">
+              <button class="cantidad-btn" (click)="decrementarCantidad()" [disabled]="cantidadTemporal <= 1">−</button>
+              <input type="number" [(ngModel)]="cantidadTemporal" class="cantidad-input" min="1" max="99" />
+              <button class="cantidad-btn" (click)="incrementarCantidad()" [disabled]="cantidadTemporal >= 99">+</button>
+            </div>
+          </div>
+
+          <div class="controles-actions">
+            <button class="btn-cancel" (click)="limpiarSeleccion()">Limpiar</button>
+            <button class="btn-add" [disabled]="!puedeAgregar()" (click)="agregarAlCarrito()">
+              Agregar {{cantidadTemporal}} al pedido →
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <!-- COLUMNA DERECHA: CARRITO -->
+    <!-- ═══════════════════════════════════════════════════════════════ -->
+    <div class="cart-column">
+      <div class="cart-card">
+        <div class="cart-head">
+          <h2 class="cart-title"><app-icon name="cart" [size]="19"></app-icon> Pedido actual</h2>
+          <span class="cart-count">{{ totalItems }} item{{ totalItems === 1 ? '' : 's' }}</span>
+        </div>
+
+        <div class="cart-section">
+          <label class="section-label">Tipo de pedido</label>
+          <div class="radio-group">
+            <label class="radio-label">
+              <input type="radio" [(ngModel)]="datosPedidoBase.tipo" value="MESA" />
+              <span><app-icon name="plate" [size]="16"></app-icon> Mesa</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" [(ngModel)]="datosPedidoBase.tipo" value="LLEVAR" />
+              <span><app-icon name="bag" [size]="16"></app-icon> Para llevar</span>
+            </label>
+          </div>
+          <div *ngIf="datosPedidoBase.tipo === 'LLEVAR'" class="checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" [(ngModel)]="datosPedidoBase.requiereDelivery" />
+              <span>Requiere delivery (+S/{{config?.costoDelivery || 2}})</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="cart-section cliente-section">
+          <label class="section-label">
+            Datos del cliente <span class="optional">(opcional)</span>
+          </label>
+
+          <div class="cliente-ruc-row">
+            <input
+              type="text"
+              [ngModel]="clienteDocumento"
+              (ngModelChange)="onDocumentoChange($event)"
+              class="control-input"
+              inputmode="numeric"
+              [attr.maxlength]="tipoComprobante === 'FACTURA' ? 11 : 8"
+              autocomplete="off"
+              [placeholder]="tipoComprobante === 'FACTURA' ? 'RUC (11 dígitos) *' : 'DNI (opcional, 8 dígitos)'" />
+            <button *ngIf="tipoComprobante === 'FACTURA'" type="button" class="btn-sunat" (click)="consultarRuc()" [disabled]="buscandoRuc || clienteDocumento.length !== 11">
+              <app-icon name="search" [size]="15"></app-icon>
+              <span>{{ buscandoRuc ? 'Consultando...' : 'Buscar SUNAT' }}</span>
+            </button>
+            <button type="button" class="btn-cliente-icon clear"
+                    *ngIf="clienteDocumento || rucEncontrado || rucError"
+                    (click)="limpiarRuc()" title="Limpiar documento">
+              <app-icon name="x" [size]="15"></app-icon>
+            </button>
+          </div>
+
+          <div *ngIf="rucEncontrado" class="cliente-badge cliente-badge-sunat">
+            <app-icon name="check" [size]="14"></app-icon>
+            SUNAT:
+            <span class="ruc-estado" [class.estado-activo]="rucEstado.toUpperCase() === 'ACTIVO'"
+                  [class.estado-inactivo]="rucEstado && rucEstado.toUpperCase() !== 'ACTIVO'">
+              {{ rucEstado || 'CONSULTADO' }}
+            </span>
+          </div>
+          <div *ngIf="rucError" class="cliente-badge cliente-badge-error">
+            <app-icon name="x" [size]="14"></app-icon> {{ rucError }}
+          </div>
+
+          <div class="cliente-fields">
+            <input type="text" [(ngModel)]="datosPedidoBase.clienteNombre" class="control-input"
+                   autocomplete="off"
+                   [placeholder]="tipoComprobante === 'FACTURA' ? 'Razón Social *' : 'Nombre del cliente (opcional)'" />
+          </div>
+        </div>
+
+        <div class="cart-section">
+          <label class="section-label">Comprobante</label>
+          <div class="comprobante-toggle">
+            <button type="button" [class.active]="tipoComprobante === 'BOLETA'" (click)="cambiarTipoComprobante('BOLETA')">Boleta</button>
+            <button type="button" [class.active]="tipoComprobante === 'FACTURA'" (click)="cambiarTipoComprobante('FACTURA')">Factura</button>
+          </div>
+          <div class="comprobante-toggle concepto">
+            <button type="button" [class.active]="conceptoComprobante === 'DETALLADO'" (click)="conceptoComprobante = 'DETALLADO'">Detallado</button>
+            <button type="button" [class.active]="conceptoComprobante === 'POR_CONSUMO'" (click)="conceptoComprobante = 'POR_CONSUMO'">Por consumo</button>
+          </div>
+        </div>
+
+        <div class="cart-section">
+          <label class="section-label">Items del pedido</label>
+          <div *ngIf="carrito.length === 0" class="empty-cart">
+            <app-icon name="cart" [size]="26"></app-icon>
+            <span>Tu pedido está vacío. Selecciona un plato del menú para comenzar.</span>
+          </div>
+
+          <div *ngFor="let item of carrito; let i = index" class="cart-item">
+            <div class="cart-item-header">
+              <div class="cart-item-info">
+                <div class="cart-item-name">{{item.nombrePlato}} <span class="cantidad-badge">×{{item.cantidad}}</span></div>
+                <div class="cart-item-details">
+                  <span *ngIf="item.nombreEntrada" class="detail-tag">+ {{item.nombreEntrada}}</span>
+                  <span *ngIf="!item.nombreEntrada && item.platoId" class="detail-tag">Sin entrada</span>
+                  <span *ngIf="item.nombreBebida" class="detail-tag">+ {{item.nombreBebida}}</span>
+                  <span *ngIf="item.nombrePresa" class="detail-tag presa">Con {{item.nombrePresa}}</span>
+                </div>
+                <div *ngIf="item.observacion" class="observacion-text">"{{item.observacion}}"</div>
+              </div>
+              <button class="btn-remove" (click)="eliminarItem(i)" title="Quitar">
+                <app-icon name="x" [size]="15"></app-icon>
+              </button>
+            </div>
+            <div class="cantidad-control-small">
+              <button class="cantidad-btn-small" (click)="decrementarItem(i)" [disabled]="item.cantidad <= 1">−</button>
+              <span class="cantidad-value">{{item.cantidad}}</span>
+              <button class="cantidad-btn-small" (click)="incrementarItem(i)" [disabled]="item.cantidad >= 99">+</button>
+            </div>
+            <div class="cart-item-price">S/ {{(item.precioUnitario * item.cantidad).toFixed(2)}}</div>
+          </div>
+        </div>
+
+        <div class="cart-section totals">
+          <div class="total-row">
+            <span>Subtotal</span>
+            <span>S/ {{subtotal.toFixed(2)}}</span>
+          </div>
+          <div class="total-row" *ngIf="costoDescartable > 0">
+            <span>Descartable ({{segundosEnCarrito}}x)</span>
+            <span>S/ {{costoDescartable.toFixed(2)}}</span>
+          </div>
+          <div class="total-row" *ngIf="costoDelivery > 0">
+            <span>Delivery</span>
+            <span>S/ {{costoDelivery.toFixed(2)}}</span>
+          </div>
+          <div class="total-hero">
+            <span class="total-hero-label">Total a pagar</span>
+            <span class="total-hero-value">S/ {{total.toFixed(2)}}</span>
+          </div>
+        </div>
+
+        <div class="cart-section">
+          <label class="section-label">Método de pago</label>
+          <div class="pago-grid">
+            <button type="button" class="pago-option" [class.active]="datosPedidoBase.metodoPago === 'EFECTIVO'" (click)="datosPedidoBase.metodoPago = 'EFECTIVO'">
+              <app-icon name="cash" [size]="18"></app-icon>
+              <span>Efectivo</span>
+            </button>
+            <button type="button" class="pago-option" [class.active]="datosPedidoBase.metodoPago === 'YAPE'" (click)="datosPedidoBase.metodoPago = 'YAPE'">
+              <app-icon name="phone" [size]="18"></app-icon>
+              <span>Yape</span>
+            </button>
+            <button type="button" class="pago-option" [class.active]="datosPedidoBase.metodoPago === 'PLIN'" (click)="datosPedidoBase.metodoPago = 'PLIN'">
+              <app-icon name="phone" [size]="18"></app-icon>
+              <span>Plin</span>
+            </button>
+            <button type="button" class="pago-option" [class.active]="datosPedidoBase.metodoPago === 'TARJETA'" (click)="datosPedidoBase.metodoPago = 'TARJETA'">
+              <app-icon name="card" [size]="18"></app-icon>
+              <span>Tarjeta</span>
+            </button>
+            <button type="button" class="pago-option pago-wide" [class.active]="datosPedidoBase.metodoPago === 'TRANSFERENCIA'" (click)="datosPedidoBase.metodoPago = 'TRANSFERENCIA'">
+              <app-icon name="bank" [size]="18"></app-icon>
+              <span>Transferencia</span>
+            </button>
+          </div>
+
+          <div *ngIf="datosPedidoBase.metodoPago === 'EFECTIVO'" class="monto-group">
+            <label class="control-label-small">Monto recibido</label>
+            <input type="number" step="0.01" min="0" [(ngModel)]="datosPedidoBase.montoRecibido" class="control-input" placeholder="0.00" />
+            <div *ngIf="datosPedidoBase.montoRecibido >= total && datosPedidoBase.montoRecibido > 0" class="vuelto-positive">
+              Vuelto: S/ {{ (datosPedidoBase.montoRecibido - total).toFixed(2) }}
+            </div>
+            <div *ngIf="datosPedidoBase.montoRecibido > 0 && datosPedidoBase.montoRecibido < total" class="vuelto-negative">
+              Faltan S/ {{ (total - datosPedidoBase.montoRecibido).toFixed(2) }}
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-confirm" [disabled]="!puedeConfirmar() || guardandoPedido" (click)="confirmarPedido()">
+          <span>{{ guardandoPedido ? 'Guardando...' : 'Confirmar pedido' }}</span>
+          <span class="btn-arrow">→</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<app-comprobante-modal
+  *ngIf="modalComprobanteVisible && pedidoComprobante"
+  [pedido]="pedidoComprobante"
+  (cerrar)="modalComprobanteVisible = false">
+</app-comprobante-modal>
