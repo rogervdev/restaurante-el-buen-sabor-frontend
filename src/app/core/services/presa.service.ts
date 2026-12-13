@@ -37,4 +37,8 @@ export class PresaService {
 activar(id: number): Observable<Presa> {
   return this.http.patch<Presa>(`${this.baseUrl}/${id}/activar`, {});
 }
+
+eliminar(id: number): Observable<void> {
+  return this.http.delete<void>(`${this.baseUrl}/${id}`);
+}
 }

@@ -74,6 +74,10 @@
                 <app-icon [name]="presa.activo ? 'ban' : 'check'" [size]="14"></app-icon>
                 <span>{{ presa.activo ? 'Deshabilitar' : 'Activar' }}</span>
               </button>
+              <button class="btn-action btn-delete" (click)="eliminarPresa(presa)">
+                <app-icon name="trash" [size]="14"></app-icon>
+                <span>Eliminar</span>
+              </button>
             </td>
           </tr>
           <tr *ngIf="cargando"><td colspan="5" class="empty-row">Cargando presas...</td></tr>
@@ -152,6 +156,10 @@
               <button class="btn-action" [class.btn-deactivate]="plato.activo" [class.btn-activate]="!plato.activo" (click)="confirmarDeshabilitarPlato(plato)">
                 <app-icon [name]="plato.activo ? 'ban' : 'check'" [size]="14"></app-icon>
                 <span>{{ plato.activo ? 'Deshabilitar' : 'Activar' }}</span>
+              </button>
+              <button class="btn-action btn-delete" (click)="eliminarPlatoMenu(plato)">
+                <app-icon name="trash" [size]="14"></app-icon>
+                <span>Eliminar</span>
               </button>
             </td>
           </tr>

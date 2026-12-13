@@ -31,4 +31,8 @@ export class PlatoMenuService {
   cambiarEstado(id: number): Observable<PlatoMenu> {
     return this.http.patch<PlatoMenu>(`${this.baseUrl}/${id}/estado`, {});
   }
+
+  eliminar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
 }

@@ -371,6 +371,38 @@ export class AdminCatalogoComponent implements OnInit {
     );
   }
 
+  eliminarPresa(presa: Presa) {
+    this.confirmationService.confirm({
+      message: `¿Eliminar la presa "${presa.nombre}"? Esta acción no se puede deshacer.`,
+      header: 'Eliminar presa',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Sí, eliminar',
+      rejectLabel: 'Cancelar',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => {
+        this.presaService.eliminar(presa.id).subscribe({
+          next: () => {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Presa eliminada',
+              detail: `"${presa.nombre}" fue eliminada correctamente`
+            });
+            this.cargarPresas();
+            if (this.tabActiva === 'menu' || this.tabActiva === 'configurar') this.cargarPresasActivas();
+          },
+          error: (err) => {
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Error',
+              detail: obtenerMensajeError(err, 'No se pudo eliminar la presa')
+            });
+            this.cdr.detectChanges();
+          }
+        });
+      }
+    });
+  }
+
   // ═══════════════════════════════════════════════════════════
   // LÓGICA DE PLATOS DEL MENÚ
   // ═══════════════════════════════════════════════════════════
@@ -469,6 +501,38 @@ export class AdminCatalogoComponent implements OnInit {
       this.platoMenuService.cambiarEstado(plato.id),
       accionTexto, plato.nombre, () => this.cargarPlatosMenu()
     );
+  }
+
+  eliminarPlatoMenu(plato: PlatoMenu) {
+    this.confirmationService.confirm({
+      message: `¿Eliminar el plato "${plato.nombre}"? Esta acción no se puede deshacer.`,
+      header: 'Eliminar plato del menú',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Sí, eliminar',
+      rejectLabel: 'Cancelar',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => {
+        this.platoMenuService.eliminar(plato.id).subscribe({
+          next: () => {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Plato eliminado',
+              detail: `"${plato.nombre}" fue eliminado correctamente`
+            });
+            this.cargarPlatosMenu();
+            if (this.tabActiva === 'configurar') this.cargarPlatosMenuActivos();
+          },
+          error: (err) => {
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Error',
+              detail: obtenerMensajeError(err, 'No se pudo eliminar el plato')
+            });
+            this.cdr.detectChanges();
+          }
+        });
+      }
+    });
   }
 
   // ═══════════════════════════════════════════════════════════
